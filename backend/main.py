@@ -7,11 +7,13 @@ from fastapi.responses import JSONResponse
 try:
     from .config import get_config
     from .routes.analysis import router as analysis_router
+    from .routes.patches import router as patches_router
     from .routes.projects import router as projects_router
     from .routes.sandbox import router as sandbox_router
 except ImportError:
     from config import get_config
     from routes.analysis import router as analysis_router
+    from routes.patches import router as patches_router
     from routes.projects import router as projects_router
     from routes.sandbox import router as sandbox_router
 
@@ -43,6 +45,7 @@ app.add_middleware(
 app.include_router(projects_router)
 app.include_router(analysis_router)
 app.include_router(sandbox_router)
+app.include_router(patches_router)
 
 
 @app.exception_handler(Exception)
