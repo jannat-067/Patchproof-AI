@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   CheckCircle2,
@@ -13,13 +13,14 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react'
-
-const steps = [
-  { label: 'Upload', state: 'complete' },
-  { label: 'Analyze', state: 'active' },
-  { label: 'Verify', state: 'waiting' },
-  { label: 'Approve', state: 'waiting' },
-]
+import {
+  analyzeProject,
+  approvePatch,
+  getHealth,
+  rejectPatch,
+  uploadProject,
+  verifyPatch,
+} from './services/api'
 
 function StatusPill({ children, tone = 'neutral' }) {
   const tones = {
@@ -34,13 +35,96 @@ function StatusPill({ children, tone = 'neutral' }) {
 }
 
 function App() {
-  const [archiveName, setArchiveName] = useState('')
+  const [file, setFile] = useState(null)
   const [traceback, setTraceback] = useState('')
+  const [project, setProject] = useState(null)
+  const [analysis, setAnalysis] = useState(null)
+  const [verification, setVerification] = useState(null)
+  const [decision, setDecision] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [backendStatus, setBackendStatus] = useState('checking')
+
+  useEffect(() => {
+    getHealth()
+      .then(() => setBackendStatus('connected'))
+      .catch(() => setBackendStatus('offline'))
+  }, [])
 
   function handleArchive(event) {
     const file = event.target.files?.[0]
-    setArchiveName(file?.name ?? '')
+    setFile(file ?? null)
+    setProject(null)
+    setAnalysis(null)
+    setVerification(null)
+    setDecision(null)
+    setError('')
   }
+
+  async function handleAnalyze() {
+    if (!file || !traceback.trim()) return
+    setBusy('analyze')
+    setError('')
+    setAnalysis(null)
+    setVerification(null)
+    setDecision(null)
+
+    try {
+      const uploaded = await uploadProject(file)
+      setProject(uploaded)
+      const result = await analyzeProject(uploaded.project_id, traceback)
+      setAnalysis(result)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function handleVerify() {
+    if (!project || !analysis?.patch?.unified_diff) return
+    setBusy('verify')
+    setError('')
+    setDecision(null)
+
+    try {
+      const result = await verifyPatch(project.project_id, analysis.patch.unified_diff)
+      setVerification(result)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function handleDecision(action) {
+    if (!project || !verification?.verification_id) return
+    setBusy(action)
+    setError('')
+
+    try {
+      const result =
+        action === 'approve'
+          ? await approvePatch(project.project_id, verification.verification_id)
+          : await rejectPatch(project.project_id, verification.verification_id)
+      setDecision(result)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const steps = [
+    { label: 'Upload', state: project ? 'complete' : file ? 'active' : 'waiting' },
+    { label: 'Analyze', state: analysis ? 'complete' : project ? 'active' : 'waiting' },
+    { label: 'Verify', state: verification ? 'complete' : analysis?.patch?.unified_diff ? 'active' : 'waiting' },
+    { label: 'Approve', state: decision ? 'complete' : verification ? 'active' : 'waiting' },
+  ]
+
+  const evidenceResult = verification?.patched
+  const realEvidence = verification?.verified === true
+  const patchText = analysis?.patch?.unified_diff
 
   return (
     <div className="min-h-screen bg-[#090b10] text-zinc-200">
@@ -56,9 +140,13 @@ function App() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <StatusPill tone="active">
+            <StatusPill tone={backendStatus === 'connected' ? 'active' : 'neutral'}>
               <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-300" />
-              Backend pending
+              {backendStatus === 'connected'
+                ? 'Backend connected'
+                : backendStatus === 'checking'
+                  ? 'Backend checking'
+                  : 'Backend offline'}
             </StatusPill>
             <button className="rounded-md border border-zinc-700 p-2 text-zinc-400 hover:text-white" aria-label="GitHub">
               <GitBranch size={17} />
@@ -115,10 +203,10 @@ function App() {
               <label className="block">
                 <span className="mb-2 block text-xs font-medium text-zinc-400">Project archive</span>
                 <span className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-950/40 px-4 text-center transition hover:border-cyan-400/50">
-                  {archiveName ? (
+                  {file ? (
                     <>
                       <FileArchive size={24} className="mb-3 text-cyan-300" />
-                      <span className="max-w-full truncate text-sm text-zinc-200">{archiveName}</span>
+                      <span className="max-w-full truncate text-sm text-zinc-200">{file.name}</span>
                       <span className="mt-1 text-xs text-zinc-600">Choose a different ZIP</span>
                     </>
                   ) : (
@@ -150,38 +238,86 @@ function App() {
               </div>
               <button
                 type="button"
-                disabled={!archiveName || !traceback.trim()}
+                onClick={handleAnalyze}
+                disabled={!file || !traceback.trim() || Boolean(busy)}
                 className="flex items-center gap-2 rounded-md bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
               >
-                <Play size={15} fill="currentColor" />
-                Analyze
+                {busy === 'analyze' ? (
+                  <LoaderCircle size={15} className="animate-spin" />
+                ) : (
+                  <Play size={15} fill="currentColor" />
+                )}
+                {busy === 'analyze' ? 'Analyzing...' : 'Analyze'}
               </button>
             </div>
+            {error && (
+              <div className="border-t border-red-900/60 bg-red-950/20 px-5 py-3 text-sm text-red-300">
+                {error}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-5 xl:grid-cols-2">
             <article className="min-h-52 rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-sm font-medium text-zinc-300">Root cause</h2>
-                <StatusPill>Waiting</StatusPill>
+                <StatusPill tone={analysis ? 'active' : 'neutral'}>
+                  {analysis ? analysis.provider : 'Waiting'}
+                </StatusPill>
               </div>
-              <div className="flex min-h-36 flex-col items-center justify-center text-center">
-                <XCircle size={22} className="mb-3 text-zinc-700" />
-                <p className="text-sm text-zinc-500">No analysis has been run</p>
-                <p className="mt-1 text-xs text-zinc-700">Evidence and file references will appear here.</p>
-              </div>
+              {analysis ? (
+                <div className="space-y-4">
+                  <p className="text-sm leading-6 text-zinc-300">{analysis.root_cause}</p>
+                  <div className="space-y-2">
+                    {analysis.evidence.map((item, index) => (
+                      <div key={`${item.path}-${index}`} className="rounded-md border border-zinc-800 bg-zinc-950/40 p-3">
+                        <div className="font-mono text-xs text-cyan-300">
+                          {item.path}{item.line ? `:${item.line}` : ''}
+                        </div>
+                        <p className="mt-1 text-xs leading-5 text-zinc-500">{item.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex min-h-36 flex-col items-center justify-center text-center">
+                  <XCircle size={22} className="mb-3 text-zinc-700" />
+                  <p className="text-sm text-zinc-500">No analysis has been run</p>
+                  <p className="mt-1 text-xs text-zinc-700">Evidence and file references will appear here.</p>
+                </div>
+              )}
             </article>
 
             <article className="min-h-52 rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-sm font-medium text-zinc-300">Proposed patch</h2>
-                <StatusPill>Waiting</StatusPill>
+                <StatusPill tone={patchText ? 'active' : 'neutral'}>
+                  {patchText ? 'Generated' : 'Waiting'}
+                </StatusPill>
               </div>
-              <div className="flex min-h-36 flex-col items-center justify-center text-center">
-                <Code2 size={22} className="mb-3 text-zinc-700" />
-                <p className="text-sm text-zinc-500">Unified diff unavailable</p>
-                <p className="mt-1 text-xs text-zinc-700">No patch has been generated yet.</p>
-              </div>
+              {patchText ? (
+                <div>
+                  <p className="mb-3 text-xs leading-5 text-zinc-400">{analysis.patch.summary}</p>
+                  <pre className="max-h-72 overflow-auto rounded-md border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-5 text-zinc-300">
+                    {patchText}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={handleVerify}
+                    disabled={Boolean(busy)}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-3 py-2 text-sm text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {busy === 'verify' ? <LoaderCircle size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+                    {busy === 'verify' ? 'Verifying in sandbox...' : 'Verify proposed patch'}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex min-h-36 flex-col items-center justify-center text-center">
+                  <Code2 size={22} className="mb-3 text-zinc-700" />
+                  <p className="text-sm text-zinc-500">Unified diff unavailable</p>
+                  <p className="mt-1 text-xs text-zinc-700">No patch has been generated yet.</p>
+                </div>
+              )}
             </article>
           </div>
         </section>
@@ -195,32 +331,67 @@ function App() {
             <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
               <div className="text-xs uppercase tracking-wider text-zinc-600">Sandbox</div>
               <div className="mt-2 flex items-center gap-2 text-sm text-zinc-500">
-                <span className="h-2 w-2 rounded-full border border-zinc-600" />
-                Not started
+                <span className={`h-2 w-2 rounded-full ${evidenceResult ? 'bg-cyan-300' : 'border border-zinc-600'}`} />
+                {evidenceResult ? `${evidenceResult.provider} - ${evidenceResult.status}` : 'Not started'}
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-zinc-800 p-3">
                 <div className="text-[11px] text-zinc-600">Exit code</div>
-                <div className="mt-1 font-mono text-sm text-zinc-500">—</div>
+                <div className="mt-1 font-mono text-sm text-zinc-300">{evidenceResult?.exit_code ?? '—'}</div>
               </div>
               <div className="rounded-lg border border-zinc-800 p-3">
                 <div className="text-[11px] text-zinc-600">Duration</div>
-                <div className="mt-1 font-mono text-sm text-zinc-500">—</div>
+                <div className="mt-1 font-mono text-sm text-zinc-300">
+                  {evidenceResult ? `${evidenceResult.duration_ms} ms` : '—'}
+                </div>
               </div>
             </div>
+            {evidenceResult && (
+              <div className="mt-3 space-y-2">
+                {evidenceResult.provider === 'mock' && (
+                  <div className="rounded-md border border-amber-700/40 bg-amber-950/20 p-3 text-xs text-amber-300">
+                    Mock result only - no real test execution occurred.
+                  </div>
+                )}
+                {evidenceResult.stdout && (
+                  <pre className="max-h-28 overflow-auto rounded-md bg-zinc-950 p-3 font-mono text-[11px] text-zinc-400">
+                    {evidenceResult.stdout}
+                  </pre>
+                )}
+                {evidenceResult.stderr && (
+                  <pre className="max-h-28 overflow-auto rounded-md border border-red-900/30 bg-red-950/10 p-3 font-mono text-[11px] text-red-300">
+                    {evidenceResult.stderr}
+                  </pre>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
             <div className="mb-3 text-xs font-medium uppercase tracking-wider text-zinc-600">Human approval</div>
             <p className="mb-4 text-xs leading-5 text-zinc-500">
-              Approval actions remain disabled until a patch has real verification evidence.
+              {decision
+                ? `Decision: ${decision.decision}`
+                : realEvidence
+                  ? 'Real sandbox verification succeeded.'
+                  : 'Approval remains disabled unless real sandbox verification succeeds.'}
             </p>
             <div className="grid grid-cols-2 gap-2">
-              <button disabled className="rounded-md border border-zinc-700 px-3 py-2 text-xs text-zinc-600">
+              <button
+                type="button"
+                onClick={() => handleDecision('reject')}
+                disabled={!verification || Boolean(busy) || Boolean(decision)}
+                className="rounded-md border border-zinc-700 px-3 py-2 text-xs text-zinc-400 disabled:cursor-not-allowed disabled:text-zinc-600"
+              >
                 Reject
               </button>
-              <button disabled className="rounded-md bg-zinc-800 px-3 py-2 text-xs text-zinc-600">
+              <button
+                type="button"
+                onClick={() => handleDecision('approve')}
+                disabled={!realEvidence || Boolean(busy) || Boolean(decision)}
+                className="rounded-md bg-cyan-400 px-3 py-2 text-xs font-semibold text-slate-950 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
+              >
                 Approve
               </button>
             </div>
