@@ -1,0 +1,234 @@
+import { useState } from 'react'
+import {
+  Activity,
+  CheckCircle2,
+  Code2,
+  FileArchive,
+  GitBranch,
+  History,
+  LoaderCircle,
+  LockKeyhole,
+  Play,
+  ShieldCheck,
+  Upload,
+  XCircle,
+} from 'lucide-react'
+
+const steps = [
+  { label: 'Upload', state: 'complete' },
+  { label: 'Analyze', state: 'active' },
+  { label: 'Verify', state: 'waiting' },
+  { label: 'Approve', state: 'waiting' },
+]
+
+function StatusPill({ children, tone = 'neutral' }) {
+  const tones = {
+    neutral: 'border-zinc-700 bg-zinc-900 text-zinc-400',
+    active: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+  }
+  return (
+    <span className={`rounded-full border px-2.5 py-1 text-xs ${tones[tone]}`}>
+      {children}
+    </span>
+  )
+}
+
+function App() {
+  const [archiveName, setArchiveName] = useState('')
+  const [traceback, setTraceback] = useState('')
+
+  function handleArchive(event) {
+    const file = event.target.files?.[0]
+    setArchiveName(file?.name ?? '')
+  }
+
+  return (
+    <div className="min-h-screen bg-[#090b10] text-zinc-200">
+      <header className="border-b border-zinc-800/90 bg-[#0d0f14]/95">
+        <div className="mx-auto flex h-16 max-w-[1500px] items-center justify-between px-5 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
+              <Code2 size={20} />
+            </div>
+            <div>
+              <div className="font-semibold tracking-tight text-white">PatchProof AI</div>
+              <div className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">Verification Console</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <StatusPill tone="active">
+              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-300" />
+              Backend pending
+            </StatusPill>
+            <button className="rounded-md border border-zinc-700 p-2 text-zinc-400 hover:text-white" aria-label="GitHub">
+              <GitBranch size={17} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-[1500px] gap-5 px-5 py-6 lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:px-8">
+        <aside className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-4">
+          <div className="mb-4 flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Workflow</span>
+            <Activity size={15} className="text-zinc-600" />
+          </div>
+          <div className="space-y-1">
+            {steps.map((step, index) => (
+              <div
+                key={step.label}
+                className={`flex items-center gap-3 rounded-lg px-3 py-3 ${
+                  step.state === 'active' ? 'bg-cyan-400/[0.08] text-cyan-300' : 'text-zinc-500'
+                }`}
+              >
+                {step.state === 'complete' ? (
+                  <CheckCircle2 size={17} className="text-emerald-400" />
+                ) : step.state === 'active' ? (
+                  <LoaderCircle size={17} className="animate-spin" />
+                ) : (
+                  <div className="h-4 w-4 rounded-full border border-zinc-700" />
+                )}
+                <span className="text-sm">{step.label}</span>
+                <span className="ml-auto text-xs text-zinc-700">0{index + 1}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 border-t border-zinc-800 pt-4">
+            <button className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300">
+              <History size={16} />
+              Verification history
+            </button>
+          </div>
+        </aside>
+
+        <section className="space-y-5">
+          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-[#0d0f14]">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <div>
+                <h1 className="font-semibold text-white">New verification</h1>
+                <p className="mt-1 text-xs text-zinc-500">Upload a project and provide an error trace</p>
+              </div>
+              <StatusPill>Draft</StatusPill>
+            </div>
+
+            <div className="grid gap-5 p-5 md:grid-cols-2">
+              <label className="block">
+                <span className="mb-2 block text-xs font-medium text-zinc-400">Project archive</span>
+                <span className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-950/40 px-4 text-center transition hover:border-cyan-400/50">
+                  {archiveName ? (
+                    <>
+                      <FileArchive size={24} className="mb-3 text-cyan-300" />
+                      <span className="max-w-full truncate text-sm text-zinc-200">{archiveName}</span>
+                      <span className="mt-1 text-xs text-zinc-600">Choose a different ZIP</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={24} className="mb-3 text-zinc-500" />
+                      <span className="text-sm text-zinc-300">Drop a ZIP or browse</span>
+                      <span className="mt-1 text-xs text-zinc-600">Project ZIP only</span>
+                    </>
+                  )}
+                  <input type="file" accept=".zip,application/zip" className="sr-only" onChange={handleArchive} />
+                </span>
+              </label>
+
+              <label className="block">
+                <span className="mb-2 block text-xs font-medium text-zinc-400">Traceback or error</span>
+                <textarea
+                  value={traceback}
+                  onChange={(event) => setTraceback(event.target.value)}
+                  placeholder="Paste the traceback or describe the failing behavior..."
+                  className="h-36 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-950/60 p-3 font-mono text-xs leading-5 text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-cyan-400/50"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-zinc-800 px-5 py-4">
+              <div className="flex items-center gap-2 text-xs text-zinc-600">
+                <LockKeyhole size={14} />
+                Execution is host-isolated by design
+              </div>
+              <button
+                type="button"
+                disabled={!archiveName || !traceback.trim()}
+                className="flex items-center gap-2 rounded-md bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
+              >
+                <Play size={15} fill="currentColor" />
+                Analyze
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2">
+            <article className="min-h-52 rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-sm font-medium text-zinc-300">Root cause</h2>
+                <StatusPill>Waiting</StatusPill>
+              </div>
+              <div className="flex min-h-36 flex-col items-center justify-center text-center">
+                <XCircle size={22} className="mb-3 text-zinc-700" />
+                <p className="text-sm text-zinc-500">No analysis has been run</p>
+                <p className="mt-1 text-xs text-zinc-700">Evidence and file references will appear here.</p>
+              </div>
+            </article>
+
+            <article className="min-h-52 rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-sm font-medium text-zinc-300">Proposed patch</h2>
+                <StatusPill>Waiting</StatusPill>
+              </div>
+              <div className="flex min-h-36 flex-col items-center justify-center text-center">
+                <Code2 size={22} className="mb-3 text-zinc-700" />
+                <p className="text-sm text-zinc-500">Unified diff unavailable</p>
+                <p className="mt-1 text-xs text-zinc-700">No patch has been generated yet.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <aside className="space-y-5">
+          <div className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
+            <div className="mb-4 flex items-center gap-2">
+              <ShieldCheck size={17} className="text-cyan-300" />
+              <h2 className="text-sm font-medium text-zinc-300">Verification</h2>
+            </div>
+            <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-4">
+              <div className="text-xs uppercase tracking-wider text-zinc-600">Sandbox</div>
+              <div className="mt-2 flex items-center gap-2 text-sm text-zinc-500">
+                <span className="h-2 w-2 rounded-full border border-zinc-600" />
+                Not started
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-zinc-800 p-3">
+                <div className="text-[11px] text-zinc-600">Exit code</div>
+                <div className="mt-1 font-mono text-sm text-zinc-500">—</div>
+              </div>
+              <div className="rounded-lg border border-zinc-800 p-3">
+                <div className="text-[11px] text-zinc-600">Duration</div>
+                <div className="mt-1 font-mono text-sm text-zinc-500">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-5">
+            <div className="mb-3 text-xs font-medium uppercase tracking-wider text-zinc-600">Human approval</div>
+            <p className="mb-4 text-xs leading-5 text-zinc-500">
+              Approval actions remain disabled until a patch has real verification evidence.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button disabled className="rounded-md border border-zinc-700 px-3 py-2 text-xs text-zinc-600">
+                Reject
+              </button>
+              <button disabled className="rounded-md bg-zinc-800 px-3 py-2 text-xs text-zinc-600">
+                Approve
+              </button>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  )
+}
+
+export default App
