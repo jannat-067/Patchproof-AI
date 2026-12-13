@@ -1,4 +1,4 @@
-import { History, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
+import { Code2, History, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 
 function NavItem({ children, active = false, onClick, disabled = false }) {
@@ -98,29 +98,44 @@ export default function Navbar({
         >
           {user ? (
             <>
-              <NavItem
-                active={page === 'home'}
-                onClick={() => navigateTo('/')}
-              >
-                {page === 'home' ? (
-                  'Home'
-                ) : (
-                  <span className="inline-flex items-center gap-1.5">
-                    <LayoutDashboard size={15} />
-                    <span>Dashboard</span>
-                  </span>
-                )}
-              </NavItem>
-              {page === 'home' && (
-                <NavItem onClick={() => navigateTo('/dashboard')}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <LayoutDashboard size={15} />
-                    <span>Dashboard</span>
-                  </span>
-                </NavItem>
-              )}
-              {page === 'dashboard' && (
+              {page === 'home' ? (
                 <>
+                  <NavItem active onClick={() => navigateTo('/')}>
+                    Home
+                  </NavItem>
+                  <NavItem onClick={() => navigateTo('/dashboard')}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutDashboard size={15} />
+                      Dashboard
+                    </span>
+                  </NavItem>
+                  <NavItem onClick={() => navigateTo('/editor')}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Code2 size={15} />
+                      Code editor
+                    </span>
+                  </NavItem>
+                </>
+              ) : (
+                <>
+                  <NavItem
+                    active={page === 'dashboard'}
+                    onClick={() => navigateTo('/dashboard')}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutDashboard size={15} />
+                      Dashboard
+                    </span>
+                  </NavItem>
+                  <NavItem
+                    active={page === 'editor'}
+                    onClick={() => navigateTo('/editor')}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Code2 size={15} />
+                      Code editor
+                    </span>
+                  </NavItem>
                   <NavItem onClick={openHistory} disabled={historyDisabled}>
                     <span className="inline-flex items-center gap-1.5">
                       <History size={15} />
@@ -131,33 +146,35 @@ export default function Navbar({
                   <StatusPill status={backendStatus} />
                 </>
               )}
-                  <span className="block px-3 py-2 text-xs text-zinc-400 sm:hidden">
-                    Signed in as {user.full_name}
-                  </span>
+              <span className="block px-3 py-2 text-xs text-zinc-400 sm:hidden">
+                Signed in as {user.full_name}
+              </span>
               <span className="hidden max-w-36 truncate px-2 text-xs text-zinc-400 lg:block">
                 {user.full_name}
               </span>
               <button
                 type="button"
-                    onClick={signOut}
-                    className="ml-1 inline-flex w-full items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:border-zinc-500 hover:text-white sm:w-auto sm:justify-center sm:px-3 sm:text-sm"
+                onClick={signOut}
+                className="ml-1 inline-flex w-full items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:border-zinc-500 hover:text-white sm:w-auto sm:justify-center sm:px-3 sm:text-sm"
               >
                 <LogOut size={15} />
-                    <span className={menuOpen ? 'inline' : 'hidden sm:inline'}>Sign out</span>
+                <span className={menuOpen ? 'inline' : 'hidden sm:inline'}>
+                  Sign out
+                </span>
               </button>
             </>
           ) : (
             <>
-                  <NavItem active={page === 'home'} onClick={() => navigateTo('/')}>
-                    Home
-                  </NavItem>
-                  <NavItem active={page === 'login'} onClick={() => navigateTo('/login')}>
+              <NavItem active={page === 'home'} onClick={() => navigateTo('/')}>
+                Home
+              </NavItem>
+              <NavItem active={page === 'login'} onClick={() => navigateTo('/login')}>
                 Sign in
               </NavItem>
               <button
                 type="button"
-                    onClick={() => navigateTo('/register')}
-                    className={`ml-1 w-full rounded-md px-2.5 py-2 text-center text-xs font-semibold transition sm:w-auto sm:px-3 sm:text-sm ${
+                onClick={() => navigateTo('/register')}
+                className={`ml-1 w-full rounded-md px-2.5 py-2 text-center text-xs font-semibold transition sm:w-auto sm:px-3 sm:text-sm ${
                   page === 'register'
                     ? 'bg-cyan-300 text-slate-950'
                     : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'

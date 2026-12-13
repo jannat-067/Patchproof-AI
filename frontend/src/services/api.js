@@ -57,6 +57,22 @@ export function logoutAccount() {
   return request('/auth/logout', { method: 'POST' })
 }
 
+export function explainCode(code, language) {
+  return request('/code/explain', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, language }),
+  })
+}
+
+export function runPythonCode(code) {
+  return request('/code/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, language: 'Python' }),
+  })
+}
+
 export function getHealth() {
   return request('/health')
 }

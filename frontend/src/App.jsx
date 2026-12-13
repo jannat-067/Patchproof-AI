@@ -27,6 +27,7 @@ import {
 } from './services/api'
 import { AuthPage, HomePage } from './AuthPages'
 import Navbar from './Navbar'
+import CodeEditor from './CodeEditor'
 
 const HISTORY_PROJECTS_KEY = 'patchproof.analysis-history.projects'
 
@@ -60,7 +61,7 @@ function StatusPill({ children, tone = 'neutral' }) {
   )
 }
 
-function Dashboard({ user, onLogout, onNavigate }) {
+function Dashboard({ user, onLogout, onNavigate, view }) {
   const historyKey = `${HISTORY_PROJECTS_KEY}.${user.id}`
   const [initialHistoryState] = useState(() => {
     try {
@@ -175,6 +176,7 @@ function Dashboard({ user, onLogout, onNavigate }) {
     setDecision(null)
     setError('')
     setShowHistory(false)
+    onNavigate('/dashboard')
   }
 
   async function handleVerify() {
@@ -225,7 +227,7 @@ function Dashboard({ user, onLogout, onNavigate }) {
   return (
     <div className="min-h-screen bg-[#090b10] text-zinc-200">
       <Navbar
-        page="dashboard"
+        page={view}
         onNavigate={onNavigate}
         user={user}
         backendStatus={backendStatus}
@@ -234,6 +236,9 @@ function Dashboard({ user, onLogout, onNavigate }) {
         onSignOut={onLogout}
       />
 
+      {view === 'editor' ? (
+        <CodeEditor userId={user.id} />
+      ) : (
       <main className="mx-auto grid max-w-[1500px] gap-5 px-5 py-6 lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:px-8">
         <aside className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-4">
           <div className="mb-4 flex items-center justify-between">
@@ -471,6 +476,7 @@ function Dashboard({ user, onLogout, onNavigate }) {
           </div>
         </aside>
       </main>
+      )}
       {showHistory && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
@@ -596,8 +602,10 @@ function App() {
     authStatus === 'authenticated'
       ? path === '/'
         ? '/'
-        : '/dashboard'
-      : path === '/dashboard'
+        : path === '/editor'
+          ? '/editor'
+          : '/dashboard'
+      : path === '/dashboard' || path === '/editor'
         ? '/login'
         : path
 
@@ -649,7 +657,14 @@ function App() {
   }
 
   if (authStatus === 'authenticated') {
-    return <Dashboard user={user} onLogout={handleLogout} onNavigate={navigate} />
+    return (
+      <Dashboard
+        user={user}
+        onLogout={handleLogout}
+        onNavigate={navigate}
+        view={route === '/editor' ? 'editor' : 'dashboard'}
+      />
+    )
   }
 
   if (route === '/login' || route === '/register') {
