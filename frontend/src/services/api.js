@@ -1,12 +1,85 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const LOCAL_API_URL = 'http://127.0.0.1:8000'
+const PRODUCTION_API_URL = 'https://patchproof-api-4vg6.onrender.com'
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? LOCAL_API_URL : PRODUCTION_API_URL)
+).replace(/\/$/, '')
 const AUTH_TOKEN_KEY = 'patchproof.auth-token'
+const HEALTH_CHECK_TIMEOUT_MS = 8000
+const HEALTH_RETRY_INTERVAL_MS = 5000
+const HEALTH_MAX_ATTEMPTS = 12
+const BACKEND_READY_CACHE_MS = 60_000
+
+let backendReadyUntil = 0
+let backendWakePromise = null
+
+function wait(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
+}
+
+async function wakeBackend(onAttempt) {
+  for (let attempt = 1; attempt <= HEALTH_MAX_ATTEMPTS; attempt += 1) {
+    onAttempt?.(attempt, HEALTH_MAX_ATTEMPTS)
+    const controller = new AbortController()
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      HEALTH_CHECK_TIMEOUT_MS,
+    )
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+      if (!response.ok) throw new Error(`Health check returned ${response.status}.`)
+
+      const health = await response.json()
+      if (health?.status !== 'ok') throw new Error('Backend health check failed.')
+
+      backendReadyUntil = Date.now() + BACKEND_READY_CACHE_MS
+      return
+    } catch {
+      if (attempt === HEALTH_MAX_ATTEMPTS) {
+        throw new Error(
+          'The backend did not become ready after several attempts. Render may still be waking; check the API URL and CORS_ORIGINS, then try again.',
+        )
+      }
+    } finally {
+      window.clearTimeout(timeout)
+    }
+
+    await wait(HEALTH_RETRY_INTERVAL_MS)
+  }
+}
+
+export function ensureBackendReady(onAttempt) {
+  if (Date.now() < backendReadyUntil) return Promise.resolve()
+  if (backendWakePromise) return backendWakePromise
+
+  backendWakePromise = wakeBackend(onAttempt).finally(() => {
+    backendWakePromise = null
+  })
+  return backendWakePromise
+}
 
 async function request(path, options = {}) {
+  await ensureBackendReady()
   const headers = new Headers(options.headers || {})
   const token = getAuthToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+  } catch (error) {
+    if (error instanceof TypeError) {
+      backendReadyUntil = 0
+      throw new Error(
+        'Could not reach the backend. Check VITE_API_BASE_URL and the Render CORS_ORIGINS setting.',
+      )
+    }
+    throw error
+  }
   const contentType = response.headers.get('content-type') || ''
   const body = contentType.includes('application/json') ? await response.json() : null
 

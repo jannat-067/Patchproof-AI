@@ -17,6 +17,11 @@ Start the backend separately from the repository root as described in
 `http://127.0.0.1:8000` by default; set `VITE_API_BASE_URL` in a frontend `.env`
 file to use another backend URL.
 
+For production, set `VITE_API_BASE_URL` in the hosting provider's frontend
+environment settings. The app checks `/health` and retries at bounded intervals
+before API requests so a sleeping Render backend can wake; it does not send
+continuous keepalive traffic while idle.
+
 ## Account workflow
 
 - `/` is the public home page.

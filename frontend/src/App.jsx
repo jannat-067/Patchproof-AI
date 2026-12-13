@@ -14,7 +14,7 @@ import {
 import {
   analyzeProject,
   approvePatch,
-  getHealth,
+  ensureBackendReady,
   getProjectAnalysisHistory,
   rejectPatch,
   uploadProject,
@@ -84,9 +84,18 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
   const [showHistory, setShowHistory] = useState(false)
 
   useEffect(() => {
-    getHealth()
-      .then(() => setBackendStatus('connected'))
-      .catch(() => setBackendStatus('offline'))
+    let active = true
+    ensureBackendReady()
+      .then(() => {
+        if (active) setBackendStatus('connected')
+      })
+      .catch(() => {
+        if (active) setBackendStatus('offline')
+      })
+
+    return () => {
+      active = false
+    }
   }, [])
 
   function handleArchive(event) {

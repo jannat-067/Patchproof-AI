@@ -6,7 +6,11 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from 'lucide-react'
-import { loginAccount, registerAccount } from './services/api'
+import {
+  ensureBackendReady,
+  loginAccount,
+  registerAccount,
+} from './services/api'
 import Navbar from './Navbar'
 
 function PageFrame({ children, page, onNavigate, user, onSignOut }) {
@@ -154,6 +158,7 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [connectionMessage, setConnectionMessage] = useState('')
 
   function updateField(event) {
     setValues((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -168,7 +173,15 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
     }
 
     setBusy(true)
+    setConnectionMessage('')
     try {
+      await ensureBackendReady((attempt, total) => {
+        setConnectionMessage(
+          `Connecting to the backend (${attempt}/${total}). Render may be waking up.`,
+        )
+      })
+      setConnectionMessage('')
+
       if (isRegister) {
         await registerAccount({
           full_name: values.full_name,
@@ -186,6 +199,7 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
       setError(requestError.message)
     } finally {
       setBusy(false)
+      setConnectionMessage('')
     }
   }
 
@@ -228,6 +242,15 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
           {notice && (
             <div className="mb-5 rounded-lg border border-emerald-800/60 bg-emerald-950/20 px-3.5 py-3 text-sm text-emerald-300">
               {notice}
+            </div>
+          )}
+          {connectionMessage && (
+            <div
+              className="mb-5 rounded-lg border border-cyan-800/60 bg-cyan-950/20 px-3.5 py-3 text-sm text-cyan-300"
+              role="status"
+              aria-live="polite"
+            >
+              {connectionMessage}
             </div>
           )}
           {error && (

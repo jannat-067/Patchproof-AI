@@ -33,7 +33,7 @@ function StatusPill({ status }) {
       {connected
         ? 'Backend connected'
         : status === 'checking'
-          ? 'Backend checking'
+          ? 'Waking backend…'
           : 'Backend offline'}
     </span>
   )
