@@ -11,7 +11,7 @@ PatchProof AI is an early-stage prototype with an account-based code editor for 
 3. Or upload a Python project as a ZIP archive, provide a traceback, and request a proposed unified diff.
 4. Review the patch verification evidence and approve or reject the patch.
 
-Editing and explanations support many editor language modes, with plain-text/custom-language fallback. Running code is currently limited to Python, JavaScript, HTML, and CSS: Python runs in BoxLite Cloud, JavaScript runs in a restricted browser worker, and HTML/CSS render in a script-disabled preview. Other languages remain editable and explainable but cannot be run yet. Patch analysis and verification remain Python-project workflows. Patches are applied to a temporary extracted-project copy after approval. The original ZIP is kept separately; this prototype does not modify your local project or provide a download/export endpoint.
+Editing and explanations support many editor language modes, with plain-text/custom-language fallback. Running code is currently limited to Python, JavaScript, HTML, and CSS. Python runs in BoxLite Cloud. The standard editor uses a restricted worker for JavaScript and a script-disabled preview for HTML/CSS; the Web Playground connects its HTML, CSS, and JavaScript tabs in a sandboxed browser preview with external network requests blocked. Other languages remain editable and explainable but cannot be run yet. Patch analysis and verification remain Python-project workflows. Patches are applied to a temporary extracted-project copy after approval. The original ZIP is kept separately; this prototype does not modify your local project or provide a download/export endpoint.
 
 ## Features
 
@@ -24,7 +24,7 @@ Editing and explanations support many editor language modes, with plain-text/cus
 - SQLite-backed analysis history and verification decisions
 - Account registration, login, expiring sessions, and per-account project ownership
 - Browser-based multi-language code editor with local drafts and line-by-line explanations
-- Restricted Python execution and sandboxed JavaScript/HTML/CSS previews
+- Connected HTML/CSS/JavaScript Web Playground and restricted Python execution
 
 ## Technology
 
@@ -77,6 +77,41 @@ npm run dev
 ```
 
 Open the local URL printed by Vite, typically [http://localhost:5173](http://localhost:5173).
+
+## Deploy the frontend on Vercel and the API on Render
+
+The Render Blueprint in `render.yaml` deploys the FastAPI backend only. Deploy
+the Vite frontend from `frontend` as a separate Vercel project. The Render free
+backend sleeps after inactivity and has an ephemeral filesystem. This prototype
+stores accounts and analysis history in SQLite and keeps uploaded projects in
+temporary directories, so data and projects can disappear after a restart or
+spin-down. Use this setup as a demo with sample data, not for persistent or
+production use.
+
+1. Push the repository to GitHub. Do not commit `.env` files or API keys.
+2. Import the repository in Vercel. Set the **Root Directory** to `frontend`
+   and deploy. The `frontend/vercel.json` rewrite supports direct navigation to
+   frontend routes.
+3. In Render, choose **New → Blueprint**, select the same repository, and
+   deploy `render.yaml`. When prompted for `CORS_ORIGINS`, enter the exact
+   Vercel site origin, such as `https://your-project.vercel.app` (no trailing
+   slash or path).
+4. Copy the Render API's `onrender.com` URL. In Vercel project settings, add
+   `VITE_API_BASE_URL` with that URL for the Production environment, then
+   redeploy the frontend.
+5. If you want live Gemini analysis, add `GEMINI_API_KEY` and `GEMINI_MODEL`
+   under the `patchproof-api` service's environment settings. Without Gemini
+   credentials, analysis returns a mock result and does not generate a patch.
+   Keep provider keys in Render environment settings, never in the repository
+   or frontend environment.
+6. Open the Vercel site, register an account, and test with a non-sensitive
+   sample project. Check `https://<patchproof-api-url>/health` if the frontend
+   cannot connect; a sleeping free backend may take a minute to wake.
+
+If you use a custom domain or need Vercel preview deployments to call the API,
+add each exact frontend origin to Render's `CORS_ORIGINS` value as a
+comma-separated list. Render's free backend is not a production hosting tier;
+use persistent database and file storage before accepting real user data.
 
 ## Optional provider configuration
 
@@ -134,11 +169,11 @@ Tests use mocks where appropriate. Passing mock-mode tests does not prove that G
 - ZIP uploads are limited by file size, entry count, and extracted size; path traversal and symbolic links are rejected.
 - Project inspection reads source files but does not execute uploaded code.
 - When configured, relevant source context is sent to Gemini. A project copy is sent to BoxLite Cloud for real sandbox verification.
-- Python editor runs use an ephemeral BoxLite container with outbound networking disabled, 1 CPU, 512 MiB memory, a 10-second limit, and capped output. JavaScript runs in a sandboxed browser worker with network access blocked and a 5-second limit. HTML/CSS previews run in a sandboxed frame with scripts and external connections disabled.
+- Python editor runs use an ephemeral BoxLite container with outbound networking disabled, 1 CPU, 512 MiB memory, a 10-second limit, and capped output. Standalone JavaScript runs in a restricted browser worker with network access blocked and a 5-second limit. The Web Playground runs its connected HTML/CSS/JavaScript in a sandboxed frame with external connections blocked; its JavaScript has a 5-second timeout. The standard HTML/CSS preview disables scripts.
 - The BoxLite adapter requests outbound networking disabled, but its live behavior has not been validated end to end.
 - Test dependencies from uploaded projects are not automatically installed in the sandbox.
 - Project files are stored in temporary directories. Accounts, sessions, analysis history, and verification decisions are stored in local SQLite; editor drafts and the recent project index are stored in browser local storage. Project expiration/cleanup and production persistence are not implemented.
-- Submitted code is sent to Gemini for explanation when configured; editor code is not executed. Do not submit confidential code unless you have reviewed the provider’s data-handling terms.
+- Code submitted for explanation is sent to Gemini when configured. Runnable editor code runs only in the isolated environments described above. Do not submit confidential code unless you have reviewed the provider’s data-handling terms.
 
 These safeguards are prototype defenses, not a production security guarantee. Further security review and live integration testing are needed before handling untrusted projects at scale.
 

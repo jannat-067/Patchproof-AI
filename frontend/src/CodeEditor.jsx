@@ -3,6 +3,7 @@ import { EditorView } from '@codemirror/view'
 import { languages } from '@codemirror/language-data'
 import { oneDark } from '@codemirror/theme-one-dark'
 import CodeMirror from '@uiw/react-codemirror'
+import WebPlayground from './WebPlayground'
 import {
   Download,
   FileCode2,
@@ -19,6 +20,7 @@ const EDITOR_STORAGE_PREFIX = 'patchproof.code-editor.'
 const MAX_SOURCE_CHARS = 20000
 const MAX_SOURCE_LINES = 200
 const JAVASCRIPT_TIMEOUT_MS = 5000
+const WEB_PLAYGROUND_LANGUAGE = 'Web Playground'
 const languageNames = [...new Set(languages.map(({ name }) => name))].sort(
   (left, right) => left.localeCompare(right),
 )
@@ -502,6 +504,10 @@ export default function CodeEditor({ userId }) {
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
 
+  if (language === WEB_PLAYGROUND_LANGUAGE) {
+    return <WebPlayground userId={userId} />
+  }
+
   return (
     <main className="mx-auto grid max-w-[1500px] gap-5 px-4 py-5 sm:px-5 sm:py-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)] lg:px-8">
       <section className="min-w-0 overflow-hidden rounded-xl border border-zinc-800 bg-[#0d0f14]">
@@ -559,6 +565,9 @@ export default function CodeEditor({ userId }) {
               className="min-w-0 max-w-[220px] rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs text-zinc-200 outline-none focus:border-cyan-400/50"
             >
               <option value="other">Plain text / Other</option>
+              <option value={WEB_PLAYGROUND_LANGUAGE}>
+                Web Playground (HTML/CSS/JS)
+              </option>
               {languageNames.map((name) => (
                 <option key={name} value={name}>{name}</option>
               ))}

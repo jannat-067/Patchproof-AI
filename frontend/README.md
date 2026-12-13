@@ -27,6 +27,9 @@ file to use another backend URL.
 - `/editor` provides a CodeMirror editor with many language modes, local file
   open/download with extensions matched to the selected language, and
   browser-local drafts scoped to the signed-in account.
+- Choose **Web Playground (HTML/CSS/JS)** from the language selector to edit
+  connected `index.html`, `styles.css`, and `script.js` tabs and run their
+  combined preview.
 - The Explain action sends code to the authenticated `/code/explain` endpoint
   for line-by-line explanations and does not execute it.
 - The Run button supports Python through the isolated BoxLite Cloud runner,
