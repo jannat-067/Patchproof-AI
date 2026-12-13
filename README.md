@@ -156,6 +156,30 @@ Choose a `GEMINI_MODEL` that is available to your account. Provider keys belong 
 
 The BoxLite adapter is experimental and requires a BoxLite Cloud key. The BoxLite Python package is not installed from this project's requirements on native Windows; use a supported environment such as WSL when testing Python execution.
 
+### Enable real pytest verification in BoxLite
+
+The test runner executes inside a separate BoxLite container, not in Render's
+Python environment. The default BoxLite image does not include `pytest`. To
+enable real test runs, build and publish a public image that includes it:
+
+```powershell
+docker build -f backend\boxlite\Dockerfile -t docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1 backend\boxlite
+docker login --username YOUR_DOCKERHUB_USER
+docker push docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1
+```
+
+In the Render `patchproof-api` service, set `BOXLITE_IMAGE` to the same image
+reference, for example
+`docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1`, then redeploy the backend.
+Use a public registry image so BoxLite Cloud can pull it. This image is used
+for sandbox test runs and Python editor execution. The included image installs
+`pytest` only; dependencies belonging to uploaded projects are not
+automatically installed. Keep outbound networking disabled for sandbox
+execution.
+
+Adding `pytest` to Render's `requirements.txt` or to an uploaded project's
+`requirements.txt` does not install it in the BoxLite container.
+
 ## API overview
 
 | Method | Endpoint | Purpose |

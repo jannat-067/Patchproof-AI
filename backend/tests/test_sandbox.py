@@ -1,10 +1,29 @@
 import io
 import zipfile
+from types import SimpleNamespace
 
 from backend.tests.auth_helpers import authenticated_client
+from backend.tools.sandbox import _restricted_box_options
 
 
 client = authenticated_client()
+
+
+def test_restricted_box_options_use_configured_image_and_keep_network_disabled(
+    monkeypatch,
+):
+    image = "docker.io/example/patchproof-pytest:1"
+    monkeypatch.setenv("BOXLITE_IMAGE", image)
+    boxlite = SimpleNamespace(
+        BoxOptions=lambda **options: options,
+        NetworkSpec=lambda **options: options,
+        OutboundNetworkSpec=lambda **options: options,
+    )
+
+    options = _restricted_box_options(boxlite)
+
+    assert options["image"] == image
+    assert options["network"]["outbound"]["mode"] == "disabled"
 
 
 def test_sandbox_returns_clearly_labeled_mock(monkeypatch):

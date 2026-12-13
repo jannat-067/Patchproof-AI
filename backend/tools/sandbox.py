@@ -62,7 +62,7 @@ async def _wait_for_execution(execution):
 
 def _restricted_box_options(boxlite):
     return boxlite.BoxOptions(
-        image="python:slim",
+        image=os.getenv("BOXLITE_IMAGE", "python:slim"),
         cpus=1,
         memory_mib=512,
         disk_size_gb=2,
