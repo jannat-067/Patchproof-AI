@@ -160,20 +160,22 @@ The BoxLite adapter is experimental and requires a BoxLite Cloud key. The BoxLit
 
 The test runner executes inside a separate BoxLite container, not in Render's
 Python environment. The default BoxLite image does not include `pytest`. To
-enable real test runs, build and publish a public image that includes it:
+enable real test runs without installing Docker locally:
 
-```powershell
-docker build -f backend\boxlite\Dockerfile -t docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1 backend\boxlite
-docker login --username YOUR_DOCKERHUB_USER
-docker push docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1
-```
+1. Push `backend/boxlite/Dockerfile` and
+   `.github/workflows/publish-boxlite-image.yml` to the GitHub repository and
+   branch used for deployment.
+2. In GitHub, open **Actions → Publish BoxLite pytest image → Run workflow**.
+   The GitHub-hosted runner builds the image and publishes it to GitHub
+   Container Registry using the workflow's `GITHUB_TOKEN`; no local Docker
+   installation or registry secret is needed.
+3. In the repository's **Packages**, open `patchproof-pytest` and change its
+   visibility to **Public** so BoxLite Cloud can pull it.
+4. In the Render `patchproof-api` service, set `BOXLITE_IMAGE` to
+   `ghcr.io/<github-owner>/patchproof-pytest:1`, then redeploy the backend.
 
-In the Render `patchproof-api` service, set `BOXLITE_IMAGE` to the same image
-reference, for example
-`docker.io/YOUR_DOCKERHUB_USER/patchproof-pytest:1`, then redeploy the backend.
-Use a public registry image so BoxLite Cloud can pull it. This image is used
-for sandbox test runs and Python editor execution. The included image installs
-`pytest` only; dependencies belonging to uploaded projects are not
+This image is used for sandbox test runs and Python editor execution. It
+installs `pytest` only; dependencies belonging to uploaded projects are not
 automatically installed. Keep outbound networking disabled for sandbox
 execution.
 
