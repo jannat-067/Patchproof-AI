@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 try:
@@ -29,7 +30,8 @@ async def analyze_project(project_id: UUID, request: AnalysisRequest):
 
     try:
         provider = get_provider()
-        result = provider.analyze(
+        result = await run_in_threadpool(
+            provider.analyze,
             traceback=request.traceback,
             source_context=build_source_context(project_root),
         )

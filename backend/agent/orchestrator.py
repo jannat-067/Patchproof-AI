@@ -1,10 +1,21 @@
-import os
 from pathlib import Path
 
 try:
-    from .analyzer import AnalysisProvider, GeminiAnalyzer, MockAnalyzer
+    from ..config import ConfigurationError, get_gemini_settings
+    from .analyzer import (
+        AnalysisProvider,
+        AnalyzerError,
+        GeminiAnalyzer,
+        MockAnalyzer,
+    )
 except ImportError:
-    from agent.analyzer import AnalysisProvider, GeminiAnalyzer, MockAnalyzer
+    from config import ConfigurationError, get_gemini_settings
+    from agent.analyzer import (
+        AnalysisProvider,
+        AnalyzerError,
+        GeminiAnalyzer,
+        MockAnalyzer,
+    )
 
 
 EXCLUDED_FILES = {".env", ".env.local", "secrets.json", "credentials.json"}
@@ -31,6 +42,10 @@ def build_source_context(project_root: Path) -> str:
 
 
 def get_provider() -> AnalysisProvider:
-    if os.getenv("GEMINI_API_KEY", "").strip():
-        return GeminiAnalyzer()
+    try:
+        settings = get_gemini_settings()
+    except ConfigurationError as exc:
+        raise AnalyzerError(f"Invalid Gemini configuration: {exc}") from exc
+    if settings.api_key:
+        return GeminiAnalyzer(settings)
     return MockAnalyzer()
