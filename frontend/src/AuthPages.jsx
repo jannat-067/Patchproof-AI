@@ -175,9 +175,9 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
     setBusy(true)
     setConnectionMessage('')
     try {
-      await ensureBackendReady((attempt, total) => {
+      await ensureBackendReady((attempt, total, secondsRemaining) => {
         setConnectionMessage(
-          `Connecting to the backend (${attempt}/${total}). Render may be waking up.`,
+          `Backend is not responding yet. Retrying in ${secondsRemaining}s (attempt ${attempt}/${total}).`,
         )
       })
       setConnectionMessage('')

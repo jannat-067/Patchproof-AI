@@ -79,18 +79,30 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(initialHistoryState.error)
   const [backendStatus, setBackendStatus] = useState('checking')
+  const [backendRetryCountdown, setBackendRetryCountdown] = useState(null)
   const [historyProjects, setHistoryProjects] = useState(initialHistoryState.projects)
   const [historyItems, setHistoryItems] = useState([])
   const [showHistory, setShowHistory] = useState(false)
 
   useEffect(() => {
     let active = true
-    ensureBackendReady()
+    ensureBackendReady((attempt, total, secondsRemaining) => {
+      if (active) {
+        setBackendStatus('waking')
+        setBackendRetryCountdown({ attempt, total, secondsRemaining })
+      }
+    })
       .then(() => {
-        if (active) setBackendStatus('connected')
+        if (active) {
+          setBackendStatus('connected')
+          setBackendRetryCountdown(null)
+        }
       })
       .catch(() => {
-        if (active) setBackendStatus('offline')
+        if (active) {
+          setBackendStatus('offline')
+          setBackendRetryCountdown(null)
+        }
       })
 
     return () => {
@@ -240,6 +252,7 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
         onNavigate={onNavigate}
         user={user}
         backendStatus={backendStatus}
+        backendRetryCountdown={backendRetryCountdown}
         onHistory={handleShowHistory}
         historyDisabled={Boolean(busy)}
         onSignOut={onLogout}

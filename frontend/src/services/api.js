@@ -17,14 +17,14 @@ function wait(milliseconds) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
 }
 
-async function wakeBackend(onAttempt) {
+async function wakeBackend(onRetry) {
   for (let attempt = 1; attempt <= HEALTH_MAX_ATTEMPTS; attempt += 1) {
-    onAttempt?.(attempt, HEALTH_MAX_ATTEMPTS)
     const controller = new AbortController()
     const timeout = window.setTimeout(
       () => controller.abort(),
       HEALTH_CHECK_TIMEOUT_MS,
     )
+    let shouldRetry = false
 
     try {
       const response = await fetch(`${API_BASE_URL}/health`, {
@@ -44,19 +44,29 @@ async function wakeBackend(onAttempt) {
           'The backend did not become ready after several attempts. Render may still be waking; check the API URL and CORS_ORIGINS, then try again.',
         )
       }
+      shouldRetry = true
     } finally {
       window.clearTimeout(timeout)
     }
 
-    await wait(HEALTH_RETRY_INTERVAL_MS)
+    if (shouldRetry) {
+      for (
+        let secondsRemaining = HEALTH_RETRY_INTERVAL_MS / 1000;
+        secondsRemaining > 0;
+        secondsRemaining -= 1
+      ) {
+        onRetry?.(attempt + 1, HEALTH_MAX_ATTEMPTS, secondsRemaining)
+        await wait(1000)
+      }
+    }
   }
 }
 
-export function ensureBackendReady(onAttempt) {
+export function ensureBackendReady(onRetry) {
   if (Date.now() < backendReadyUntil) return Promise.resolve()
   if (backendWakePromise) return backendWakePromise
 
-  backendWakePromise = wakeBackend(onAttempt).finally(() => {
+  backendWakePromise = wakeBackend(onRetry).finally(() => {
     backendWakePromise = null
   })
   return backendWakePromise

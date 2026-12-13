@@ -19,7 +19,9 @@ function NavItem({ children, active = false, onClick, disabled = false }) {
   )
 }
 
-function StatusPill({ status }) {
+function StatusPill({ status, retryCountdown }) {
+  if (status === 'checking') return null
+
   const connected = status === 'connected'
   return (
     <span
@@ -32,8 +34,8 @@ function StatusPill({ status }) {
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {connected
         ? 'Backend connected'
-        : status === 'checking'
-          ? 'Waking backend…'
+        : status === 'waking'
+          ? `Backend retry ${retryCountdown.attempt}/${retryCountdown.total} in ${retryCountdown.secondsRemaining}s`
           : 'Backend offline'}
     </span>
   )
@@ -44,6 +46,7 @@ export default function Navbar({
   onNavigate = () => {},
   user = null,
   backendStatus,
+  backendRetryCountdown = null,
   onHistory,
   historyDisabled = false,
   onSignOut,
@@ -143,7 +146,10 @@ export default function Navbar({
                       <span className="sm:hidden">History</span>
                     </span>
                   </NavItem>
-                  <StatusPill status={backendStatus} />
+                  <StatusPill
+                    status={backendStatus}
+                    retryCountdown={backendRetryCountdown}
+                  />
                 </>
               )}
               <span className="block px-3 py-2 text-xs text-zinc-400 sm:hidden">

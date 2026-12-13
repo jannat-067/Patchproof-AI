@@ -18,9 +18,10 @@ Start the backend separately from the repository root as described in
 file to use another backend URL.
 
 For production, set `VITE_API_BASE_URL` in the hosting provider's frontend
-environment settings. The app checks `/health` and retries at bounded intervals
-before API requests so a sleeping Render backend can wake; it does not send
-continuous keepalive traffic while idle.
+environment settings. The app checks `/health` before API requests and retries
+at bounded intervals if the backend does not respond. A wake-up countdown is
+shown only after a health check fails; successful checks do not show a timer.
+The app does not send continuous keepalive traffic while idle.
 
 ## Account workflow
 
