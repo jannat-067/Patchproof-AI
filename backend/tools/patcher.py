@@ -14,6 +14,8 @@ class PatchValidationError(ValueError):
 
 def _clean_diff_path(raw_path: str) -> str:
     path = raw_path.strip()
+    if "\\" in path or re.match(r"^[A-Za-z]:", path):
+        raise PatchValidationError("Patch contains an unsafe file path.")
     if path.startswith("b/") or path.startswith("a/"):
         path = path[2:]
     pure = PurePosixPath(path)
@@ -24,6 +26,16 @@ def _clean_diff_path(raw_path: str) -> str:
             f"Patch targets a disallowed file: {pure.as_posix()}"
         )
     return pure.as_posix()
+
+
+def _resolve_patch_target(project_root: Path, relative_path: str) -> Path:
+    root = project_root.resolve()
+    target = root.joinpath(*PurePosixPath(relative_path).parts).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError as exc:
+        raise PatchValidationError("Patch target escapes the project directory.") from exc
+    return target
 
 
 def validate_unified_diff(unified_diff: str) -> dict[str, str]:
@@ -115,7 +127,7 @@ def apply_unified_diff(project_root: Path, unified_diff: str) -> Path:
 
             old_path = _clean_diff_path(lines[index][4:].split("\t", 1)[0])
             index += 2
-            source_path = patched_root.joinpath(*PurePosixPath(old_path).parts)
+            source_path = _resolve_patch_target(patched_root, old_path)
             if not source_path.is_file():
                 raise PatchValidationError(f"Patched file does not exist: {old_path}")
             source_lines = source_path.read_text(encoding="utf-8").splitlines()

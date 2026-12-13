@@ -69,6 +69,27 @@ def test_invalid_patch_is_rejected():
     assert response.status_code == 400
 
 
+def test_windows_absolute_patch_paths_are_rejected():
+    project_id = upload_project()
+    unsafe_paths = [
+        r"C:\Windows\Temp\host.py",
+        r"..\..\host.py",
+        r"\\server\share\host.py",
+    ]
+
+    for path in unsafe_paths:
+        response = client.post(
+            f"/projects/{project_id}/verify-patch",
+            json={
+                "unified_diff": (
+                    f"--- {path}\n+++ {path}\n"
+                    "@@ -1 +1 @@\n-old\n+new\n"
+                )
+            },
+        )
+        assert response.status_code == 400
+
+
 def test_rejection_is_recorded(monkeypatch):
     monkeypatch.delenv("BOXLITE_API_KEY", raising=False)
     project_id = upload_project()
