@@ -1,8 +1,7 @@
 <p align="center">
-  <img src="frontend/public/tasync.png" alt="TASync team logo" width="220">
+  <img src="image/Logo.jpeg" alt="TASync team logo" width="220">
 </p>
 
-<h1 align="center">PatchProof AI</h1>
 
 <p align="center">
   AI-assisted Python bug analysis with reviewable patches and human approval.
@@ -239,6 +238,9 @@ Tests use mocks where appropriate. Passing mock-mode tests does not prove that G
 - Code submitted for explanation is sent to Gemini when configured. Runnable editor code runs only in the isolated environments described above. Do not submit confidential code unless you have reviewed the provider’s data-handling terms.
 
 These safeguards are prototype defenses, not a production security guarantee. Further security review and live integration testing are needed before handling untrusted projects at scale.
+<p align="center">
+  <img src="frontend/public/tasync.png" alt="TASync team logo" width="220">
+</p>
 
 ## License
 
