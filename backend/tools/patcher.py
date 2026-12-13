@@ -111,7 +111,7 @@ def validate_unified_diff(unified_diff: str) -> dict[str, str]:
 
 def apply_unified_diff(project_root: Path, unified_diff: str) -> Path:
     validate_unified_diff(unified_diff)
-    verification_root = project_root.parent.parent / "verified" / str(uuid.uuid4())
+    verification_root = project_root.parent / "verified" / str(uuid.uuid4())
     verification_root.mkdir(parents=True, exist_ok=False)
     patched_root = verification_root / "project"
     shutil.copytree(project_root, patched_root)

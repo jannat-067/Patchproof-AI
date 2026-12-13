@@ -1,8 +1,6 @@
-import json
 import shutil
-import tempfile
 import uuid
-from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
@@ -14,8 +12,8 @@ try:
         PatchVerifyRequest,
         PatchVerifyResponse,
     )
-    from ..models.sandbox import SandboxResult
     from ..tools.patcher import PatchValidationError, apply_unified_diff
+    from ..tools.project_storage import project_root_for
     from ..tools.sandbox import SandboxError, get_sandbox_runner
 except ImportError:
     from database import get_connection, initialize_database
@@ -25,21 +23,16 @@ except ImportError:
         PatchVerifyRequest,
         PatchVerifyResponse,
     )
-    from models.sandbox import SandboxResult
     from tools.patcher import PatchValidationError, apply_unified_diff
+    from tools.project_storage import project_root_for
     from tools.sandbox import SandboxError, get_sandbox_runner
 
 router = APIRouter(prefix="/projects", tags=["patches"])
 
 
 @router.post("/{project_id}/verify-patch", response_model=PatchVerifyResponse)
-async def verify_patch(project_id: str, request: PatchVerifyRequest):
-    project_root = (
-        Path(tempfile.gettempdir())
-        / "patchproof-ai"
-        / project_id
-        / "project"
-    )
+async def verify_patch(project_id: UUID, request: PatchVerifyRequest):
+    project_root = project_root_for(project_id)
     if not project_root.is_dir():
         raise HTTPException(status_code=404, detail="Project was not found.")
 
@@ -54,6 +47,9 @@ async def verify_patch(project_id: str, request: PatchVerifyRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SandboxError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    finally:
+        if patched_root is not None:
+            shutil.rmtree(patched_root.parent, ignore_errors=True)
 
     verified = (
         baseline.provider == "boxlite-cloud"
@@ -75,12 +71,12 @@ async def verify_patch(project_id: str, request: PatchVerifyRequest):
             """,
             (
                 verification_id,
-                project_id,
+                str(project_id),
                 request.unified_diff,
                 int(verified),
                 baseline.model_dump_json(),
                 patched.model_dump_json(),
-                str(patched_root),
+                None,
             ),
         )
 
@@ -94,12 +90,12 @@ async def verify_patch(project_id: str, request: PatchVerifyRequest):
 
 
 @router.post("/{project_id}/approve-patch", response_model=PatchDecisionResponse)
-async def approve_patch(project_id: str, request: PatchDecisionRequest):
+async def approve_patch(project_id: UUID, request: PatchDecisionRequest):
     initialize_database()
     with get_connection() as connection:
         row = connection.execute(
             "SELECT * FROM patch_verifications WHERE id = ? AND project_id = ?",
-            (request.verification_id, project_id),
+            (request.verification_id, str(project_id)),
         ).fetchone()
 
         if row is None:
@@ -112,12 +108,7 @@ async def approve_patch(project_id: str, request: PatchDecisionRequest):
                 detail="Only real, successful verification can be approved.",
             )
 
-        project_root = (
-            Path(tempfile.gettempdir())
-            / "patchproof-ai"
-            / project_id
-            / "project"
-        )
+        project_root = project_root_for(project_id)
         if not project_root.is_dir():
             raise HTTPException(status_code=404, detail="Project was not found.")
 
@@ -151,12 +142,12 @@ async def approve_patch(project_id: str, request: PatchDecisionRequest):
 
 
 @router.post("/{project_id}/reject-patch", response_model=PatchDecisionResponse)
-async def reject_patch(project_id: str, request: PatchDecisionRequest):
+async def reject_patch(project_id: UUID, request: PatchDecisionRequest):
     initialize_database()
     with get_connection() as connection:
         row = connection.execute(
             "SELECT * FROM patch_verifications WHERE id = ? AND project_id = ?",
-            (request.verification_id, project_id),
+            (request.verification_id, str(project_id)),
         ).fetchone()
 
         if row is None:

@@ -36,4 +36,4 @@ def test_sandbox_returns_clearly_labeled_mock(monkeypatch):
 def test_sandbox_rejects_missing_project():
     response = client.post("/projects/not-a-real-project/sandbox-test")
 
-    assert response.status_code == 404
+    assert response.status_code == 422

@@ -1,26 +1,22 @@
-import tempfile
-from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
 try:
     from ..models.sandbox import SandboxResult
     from ..tools.sandbox import SandboxError, get_sandbox_runner
+    from ..tools.project_storage import project_root_for
 except ImportError:
     from models.sandbox import SandboxResult
     from tools.sandbox import SandboxError, get_sandbox_runner
+    from tools.project_storage import project_root_for
 
 router = APIRouter(prefix="/projects", tags=["sandbox"])
 
 
 @router.post("/{project_id}/sandbox-test", response_model=SandboxResult)
-async def run_sandbox_test(project_id: str):
-    project_root = (
-        Path(tempfile.gettempdir())
-        / "patchproof-ai"
-        / project_id
-        / "project"
-    )
+async def run_sandbox_test(project_id: UUID):
+    project_root = project_root_for(project_id)
     if not project_root.is_dir():
         raise HTTPException(status_code=404, detail="Project was not found.")
 

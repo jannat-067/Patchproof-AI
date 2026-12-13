@@ -5,6 +5,8 @@ import zipfile
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.tools import project_inspector
+from backend.routes import projects as project_routes
 
 
 client = TestClient(app)
@@ -80,3 +82,44 @@ def test_upload_rejects_symbolic_links():
 
     assert response.status_code == 400
     assert "symbolic link" in response.json()["detail"].lower()
+
+
+def test_upload_rejects_invalid_zip():
+    response = client.post(
+        "/projects/upload",
+        files={"file": ("broken.zip", b"not a zip archive", "application/zip")},
+    )
+
+    assert response.status_code == 400
+
+
+def test_upload_enforces_upload_and_archive_limits(monkeypatch):
+    monkeypatch.setattr(project_routes, "MAX_UPLOAD_SIZE_BYTES", 8)
+    oversized_upload = client.post(
+        "/projects/upload",
+        files={"file": ("large.zip", b"x" * 9, "application/zip")},
+    )
+    assert oversized_upload.status_code == 413
+
+    monkeypatch.setattr(project_routes, "MAX_UPLOAD_SIZE_BYTES", 1024)
+    monkeypatch.setattr(project_inspector, "MAX_FILE_COUNT", 1)
+    archive = make_zip({"one.py": "pass\n", "two.py": "pass\n"})
+    too_many_files = client.post(
+        "/projects/upload",
+        files={"file": ("many.zip", archive, "application/zip")},
+    )
+    assert too_many_files.status_code == 413
+
+    monkeypatch.setattr(project_inspector, "MAX_FILE_COUNT", 500)
+    monkeypatch.setattr(project_inspector, "MAX_EXTRACTED_SIZE_BYTES", 4)
+    too_large_extraction = client.post(
+        "/projects/upload",
+        files={
+            "file": (
+                "expanded.zip",
+                make_zip({"app.py": "12345"}),
+                "application/zip",
+            )
+        },
+    )
+    assert too_large_extraction.status_code == 413
