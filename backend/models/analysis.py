@@ -19,3 +19,11 @@ class AnalysisResult(BaseModel):
     evidence: list[Evidence]
     patch: ProposedPatch
     provider: str
+
+
+class AnalysisHistoryEntry(BaseModel):
+    id: str
+    project_id: str
+    traceback: str
+    result: AnalysisResult
+    created_at: str

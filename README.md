@@ -22,7 +22,7 @@ Patches are applied to a temporary extracted-project copy after approval. The or
 - BoxLite sandbox runner interface
 - Baseline and patched test-result reporting
 - Human approval and rejection endpoints
-- SQLite records for verification decisions
+- SQLite-backed analysis history and verification decisions
 
 ## Technology
 
@@ -99,6 +99,7 @@ The BoxLite adapter is experimental and requires a BoxLite Cloud key. The BoxLit
 | `GET` | `/health` | Health check |
 | `POST` | `/projects/upload` | Validate a ZIP and inspect project files |
 | `POST` | `/projects/{project_id}/analyze` | Analyze a traceback and source context |
+| `GET` | `/projects/{project_id}/analysis-history` | Retrieve recent analyses for a project |
 | `POST` | `/projects/{project_id}/sandbox-test` | Request sandbox testing |
 | `POST` | `/projects/{project_id}/verify-patch` | Validate a diff and compare baseline/patched results |
 | `POST` | `/projects/{project_id}/approve-patch` | Record approval and apply the patch to the extracted copy |
@@ -129,7 +130,7 @@ Tests use mocks where appropriate. Passing mock-mode tests does not prove that G
 - When configured, relevant source context is sent to Gemini. A project copy is sent to BoxLite Cloud for real sandbox verification.
 - The BoxLite adapter requests outbound networking disabled, but its live behavior has not been validated end to end.
 - Test dependencies from uploaded projects are not automatically installed in the sandbox.
-- Project files are stored in temporary directories, and verification decisions are stored in a local SQLite database. User accounts, project expiration/cleanup, and production persistence are not implemented.
+- Project files are stored in temporary directories. Analysis history and verification decisions are stored in local SQLite; the browser keeps the recent project index in local storage. User accounts, project expiration/cleanup, and production persistence are not implemented.
 - This prototype has no authentication. Do not expose it publicly or upload confidential projects.
 
 These safeguards are prototype defenses, not a production security guarantee. Further security review and live integration testing are needed before handling untrusted projects at scale.

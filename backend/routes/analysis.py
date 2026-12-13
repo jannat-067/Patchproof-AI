@@ -1,18 +1,21 @@
+import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 try:
     from ..agent.analyzer import AnalyzerError
     from ..agent.orchestrator import build_source_context, get_provider
-    from ..models.analysis import AnalysisResult
+    from ..database import get_connection, initialize_database
+    from ..models.analysis import AnalysisHistoryEntry, AnalysisResult
     from ..tools.project_storage import project_root_for
 except ImportError:
     from agent.analyzer import AnalyzerError
     from agent.orchestrator import build_source_context, get_provider
-    from models.analysis import AnalysisResult
+    from database import get_connection, initialize_database
+    from models.analysis import AnalysisHistoryEntry, AnalysisResult
     from tools.project_storage import project_root_for
 
 router = APIRouter(prefix="/projects", tags=["analysis"])
@@ -35,9 +38,56 @@ async def analyze_project(project_id: UUID, request: AnalysisRequest):
             traceback=request.traceback,
             source_context=build_source_context(project_root),
         )
+        initialize_database()
+        with get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO analysis_history (id, project_id, traceback, result_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()),
+                    str(project_id),
+                    request.traceback[:10000],
+                    result.model_dump_json(),
+                ),
+            )
         return result
     except AnalyzerError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(exc),
         ) from exc
+
+
+@router.get(
+    "/{project_id}/analysis-history",
+    response_model=list[AnalysisHistoryEntry],
+)
+async def get_analysis_history(
+    project_id: UUID,
+    limit: int = Query(default=50, ge=1, le=100),
+):
+    initialize_database()
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, project_id, traceback, result_json, created_at
+            FROM analysis_history
+            WHERE project_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (str(project_id), limit),
+        ).fetchall()
+
+    return [
+        AnalysisHistoryEntry(
+            id=row["id"],
+            project_id=row["project_id"],
+            traceback=row["traceback"],
+            result=AnalysisResult.model_validate_json(row["result_json"]),
+            created_at=row["created_at"],
+        )
+        for row in rows
+    ]

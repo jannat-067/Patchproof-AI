@@ -6,9 +6,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.agent.analyzer import AnalyzerError, GeminiAnalyzer
+from backend import database
 from backend.agent import analyzer
+from backend.agent.analyzer import AnalyzerError, GeminiAnalyzer, MockAnalyzer
 from backend.main import app
+from backend.routes import analysis as analysis_routes
 
 
 client = TestClient(app)
@@ -47,6 +49,38 @@ def test_analysis_rejects_missing_project():
     )
 
     assert response.status_code == 422
+
+
+def test_analysis_history_persists_successful_result(monkeypatch, tmp_path):
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "history.db")
+    monkeypatch.setattr(analysis_routes, "get_provider", lambda: MockAnalyzer())
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+        output.writestr("app.py", "def add(a, b):\n    return a + b\n")
+    archive.seek(0)
+    upload = client.post(
+        "/projects/upload",
+        files={"file": ("project.zip", archive, "application/zip")},
+    )
+    assert upload.status_code == 200
+    project_id = upload.json()["project_id"]
+
+    response = client.post(
+        f"/projects/{project_id}/analyze",
+        json={"traceback": "AssertionError: expected 3"},
+    )
+
+    assert response.status_code == 200
+    history = client.get(f"/projects/{project_id}/analysis-history")
+
+    assert history.status_code == 200
+    entries = history.json()
+    assert len(entries) == 1
+    assert entries[0]["project_id"] == project_id
+    assert entries[0]["traceback"] == "AssertionError: expected 3"
+    assert entries[0]["result"]["provider"] == "mock"
+    assert entries[0]["created_at"]
 
 
 def test_gemini_invalid_structured_output_is_rejected(monkeypatch):
