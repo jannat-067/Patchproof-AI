@@ -37,6 +37,10 @@ export function analyzeProject(projectId, traceback) {
   })
 }
 
+export function getProjectAnalysisHistory(projectId) {
+  return request(`/projects/${projectId}/analysis-history`)
+}
+
 export function verifyPatch(projectId, unifiedDiff) {
   return request(`/projects/${projectId}/verify-patch`, {
     method: 'POST',

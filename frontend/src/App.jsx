@@ -17,10 +17,31 @@ import {
   analyzeProject,
   approvePatch,
   getHealth,
+  getProjectAnalysisHistory,
   rejectPatch,
   uploadProject,
   verifyPatch,
 } from './services/api'
+
+const HISTORY_PROJECTS_KEY = 'patchproof.analysis-history.projects'
+
+function readHistoryProjects() {
+  const stored = window.localStorage.getItem(HISTORY_PROJECTS_KEY)
+  if (!stored) return []
+
+  const projects = JSON.parse(stored)
+  if (
+    !Array.isArray(projects) ||
+    projects.some(
+      (project) =>
+        typeof project?.project_id !== 'string' ||
+        typeof project?.archive_name !== 'string',
+    )
+  ) {
+    throw new Error('Saved analysis history is invalid.')
+  }
+  return projects
+}
 
 function StatusPill({ children, tone = 'neutral' }) {
   const tones = {
@@ -35,6 +56,13 @@ function StatusPill({ children, tone = 'neutral' }) {
 }
 
 function App() {
+  const [initialHistoryState] = useState(() => {
+    try {
+      return { projects: readHistoryProjects(), error: '' }
+    } catch (historyError) {
+      return { projects: [], error: historyError.message }
+    }
+  })
   const [file, setFile] = useState(null)
   const [traceback, setTraceback] = useState('')
   const [project, setProject] = useState(null)
@@ -42,8 +70,11 @@ function App() {
   const [verification, setVerification] = useState(null)
   const [decision, setDecision] = useState(null)
   const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialHistoryState.error)
   const [backendStatus, setBackendStatus] = useState('checking')
+  const [historyProjects, setHistoryProjects] = useState(initialHistoryState.projects)
+  const [historyItems, setHistoryItems] = useState([])
+  const [showHistory, setShowHistory] = useState(false)
 
   useEffect(() => {
     getHealth()
@@ -74,11 +105,70 @@ function App() {
       setProject(uploaded)
       const result = await analyzeProject(uploaded.project_id, traceback)
       setAnalysis(result)
+      try {
+        const projects = [
+          {
+            project_id: uploaded.project_id,
+            archive_name: uploaded.archive_name,
+          },
+          ...readHistoryProjects().filter(
+            (item) => item.project_id !== uploaded.project_id,
+          ),
+        ].slice(0, 50)
+        window.localStorage.setItem(HISTORY_PROJECTS_KEY, JSON.stringify(projects))
+        setHistoryProjects(projects)
+      } catch (historyError) {
+        setError(`Analysis completed, but its history index could not be saved: ${historyError.message}`)
+      }
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setBusy('')
     }
+  }
+
+  async function handleShowHistory() {
+    setShowHistory(true)
+    setBusy('history')
+    setError('')
+
+    try {
+      const projects = readHistoryProjects()
+      setHistoryProjects(projects)
+      const histories = await Promise.all(
+        projects.map(async (item) => {
+          const entries = await getProjectAnalysisHistory(item.project_id)
+          return entries.map((entry) => ({
+            ...entry,
+            archive_name: item.archive_name,
+          }))
+        }),
+      )
+      setHistoryItems(
+        histories
+          .flat()
+          .sort((left, right) => right.created_at.localeCompare(left.created_at)),
+      )
+    } catch (historyError) {
+      setHistoryItems([])
+      setError(historyError.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  function handleSelectHistory(item) {
+    setProject({
+      project_id: item.project_id,
+      archive_name: item.archive_name,
+    })
+    setFile(null)
+    setTraceback(item.traceback)
+    setAnalysis(item.result)
+    setVerification(null)
+    setDecision(null)
+    setError('')
+    setShowHistory(false)
   }
 
   async function handleVerify() {
@@ -182,9 +272,14 @@ function App() {
             ))}
           </div>
           <div className="mt-6 border-t border-zinc-800 pt-4">
-            <button className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300">
+            <button
+              type="button"
+              onClick={handleShowHistory}
+              disabled={Boolean(busy)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300 disabled:cursor-not-allowed disabled:opacity-50"
+            >
               <History size={16} />
-              Verification history
+              Analysis history
             </button>
           </div>
         </aside>
@@ -398,6 +493,74 @@ function App() {
           </div>
         </aside>
       </main>
+      {showHistory && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="analysis-history-title"
+        >
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-700 bg-[#0d0f14] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <div>
+                <h2 id="analysis-history-title" className="font-semibold text-white">
+                  Analysis history
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Saved analyses from this browser
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                className="rounded-md border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-900"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-[calc(85vh-76px)] space-y-2 overflow-y-auto p-4">
+              {busy === 'history' ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-500">
+                  <LoaderCircle size={16} className="animate-spin" />
+                  Loading history...
+                </div>
+              ) : error ? (
+                <p className="rounded-md border border-red-900/60 bg-red-950/20 p-3 text-sm text-red-300">
+                  {error}
+                </p>
+              ) : historyItems.length ? (
+                historyItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectHistory(item)}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950/50 p-4 text-left transition hover:border-cyan-400/40"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium text-cyan-300">
+                        {item.archive_name}
+                      </span>
+                      <span className="text-xs text-zinc-600">{item.created_at} UTC</span>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-sm text-zinc-300">
+                      {item.result.root_cause}
+                    </p>
+                    <p className="mt-1 truncate font-mono text-xs text-zinc-600">
+                      {item.traceback}
+                    </p>
+                  </button>
+                ))
+              ) : (
+                <p className="py-10 text-center text-sm text-zinc-500">
+                  {historyProjects.length
+                    ? 'No saved analyses were found.'
+                    : 'No analysis history is saved in this browser yet.'}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
