@@ -99,7 +99,9 @@ class GeminiAnalyzer(AnalysisProvider):
         prompt = (
             "You are a Python debugging assistant. Investigate the traceback and source "
             "context. Return only the requested structured fields. Never generate shell "
-            "commands. Identify likely root causes and risks.\n\n"
+            "commands. Identify likely root causes and risks. When proposing a patch, "
+            "return a valid unified diff with exact hunk line counts, source-matching "
+            "context, and no Markdown fences. Use an empty diff if no safe patch is clear.\n\n"
             f"TRACEBACK:\n{traceback[:10000]}\n\n"
             f"SOURCE CONTEXT:\n{source_context[:120000]}"
         )

@@ -38,6 +38,35 @@ def _resolve_patch_target(project_root: Path, relative_path: str) -> Path:
     return target
 
 
+def _normalize_hunk_counts(unified_diff: str) -> str:
+    lines = unified_diff.splitlines()
+    index = 0
+
+    while index < len(lines):
+        match = HUNK_HEADER.match(lines[index])
+        if not match:
+            index += 1
+            continue
+
+        hunk_end = index + 1
+        while hunk_end < len(lines):
+            line = lines[hunk_end]
+            if line.startswith("@@") or line.startswith("--- ") or line.startswith("+++ "):
+                break
+            hunk_end += 1
+
+        hunk_lines = lines[index + 1:hunk_end]
+        old_count = sum(1 for line in hunk_lines if line and line[0] in {" ", "-"})
+        new_count = sum(1 for line in hunk_lines if line and line[0] in {" ", "+"})
+        lines[index] = (
+            f"@@ -{match.group(1)},{old_count} +{match.group(3)},{new_count} @@"
+            f"{lines[index][match.end():]}"
+        )
+        index = hunk_end
+
+    return "\n".join(lines)
+
+
 def validate_unified_diff(unified_diff: str) -> dict[str, str]:
     if "\x00" in unified_diff:
         raise PatchValidationError("Patch contains a null byte.")
@@ -110,6 +139,7 @@ def validate_unified_diff(unified_diff: str) -> dict[str, str]:
 
 
 def apply_unified_diff(project_root: Path, unified_diff: str) -> Path:
+    unified_diff = _normalize_hunk_counts(unified_diff)
     validate_unified_diff(unified_diff)
     verification_root = project_root.parent / "verified" / str(uuid.uuid4())
     verification_root.mkdir(parents=True, exist_ok=False)

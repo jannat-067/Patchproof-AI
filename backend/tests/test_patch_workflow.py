@@ -66,6 +66,43 @@ def test_mock_verification_is_never_approved(monkeypatch):
     assert "real" in decision.json()["detail"].lower()
 
 
+def test_patch_with_inaccurate_hunk_counts_is_normalized(monkeypatch):
+    class InspectingRunner:
+        patched_source_seen = False
+
+        async def run_tests(self, project_root, timeout_seconds=120):
+            source = (project_root / "app.py").read_text(encoding="utf-8")
+            if "if a is None or b is None:" in source:
+                self.patched_source_seen = True
+            return SandboxResult(
+                provider="mock",
+                status="completed",
+                exit_code=0,
+                duration_ms=1,
+            )
+
+    runner = InspectingRunner()
+    monkeypatch.setattr(patch_routes, "get_sandbox_runner", lambda: runner)
+    project_id = upload_project()
+    unified_diff = """--- a/app.py
++++ b/app.py
+@@ -1,3 +1,5 @@
+ def add(a, b):
++    if a is None or b is None:
++        return 0
+     return a - b
+"""
+
+    response = client.post(
+        f"/projects/{project_id}/verify-patch",
+        json={"unified_diff": unified_diff},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["patch_applied"] is True
+    assert runner.patched_source_seen is True
+
+
 def test_invalid_patch_is_rejected():
     project_id = upload_project()
 
