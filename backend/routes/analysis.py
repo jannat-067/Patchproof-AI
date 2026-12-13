@@ -9,14 +9,14 @@ try:
     from ..auth import CurrentUser, get_current_user, require_project_owner
     from ..agent.analyzer import AnalyzerError
     from ..agent.orchestrator import build_source_context, get_provider
-    from ..database import get_connection, initialize_database
+    from ..database import format_timestamp, get_connection, initialize_database
     from ..models.analysis import AnalysisHistoryEntry, AnalysisResult
     from ..tools.project_storage import project_root_for
 except ImportError:
     from auth import CurrentUser, get_current_user, require_project_owner
     from agent.analyzer import AnalyzerError
     from agent.orchestrator import build_source_context, get_provider
-    from database import get_connection, initialize_database
+    from database import format_timestamp, get_connection, initialize_database
     from models.analysis import AnalysisHistoryEntry, AnalysisResult
     from tools.project_storage import project_root_for
 
@@ -96,7 +96,7 @@ async def get_analysis_history(
             project_id=row["project_id"],
             traceback=row["traceback"],
             result=AnalysisResult.model_validate_json(row["result_json"]),
-            created_at=row["created_at"],
+            created_at=format_timestamp(row["created_at"]),
         )
         for row in rows
     ]

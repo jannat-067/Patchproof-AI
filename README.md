@@ -21,7 +21,7 @@ Editing and explanations support many editor language modes, with plain-text/cus
 - BoxLite sandbox runner interface
 - Baseline and patched test-result reporting
 - Human approval and rejection endpoints
-- SQLite-backed analysis history and verification decisions
+- SQLite-backed local history and PostgreSQL-backed Render history and verification decisions
 - Account registration, login, expiring sessions, and per-account project ownership
 - Browser-based multi-language code editor with local drafts and line-by-line explanations
 - Connected HTML/CSS/JavaScript Web Playground and restricted Python execution
@@ -32,7 +32,7 @@ Editing and explanations support many editor language modes, with plain-text/cus
 - **Backend:** Python, FastAPI, Pydantic
 - **AI:** Gemini via the `google-genai` SDK
 - **Sandbox:** BoxLite Cloud adapter
-- **Persistence:** SQLite
+- **Persistence:** SQLite locally; PostgreSQL on Render
 
 ## Requirements
 
@@ -80,12 +80,13 @@ Open the local URL printed by Vite, typically [http://localhost:5173](http://loc
 
 ## Deploy the frontend on Vercel and the API on Render
 
-The Render Blueprint in `render.yaml` deploys the FastAPI backend only. Deploy
-the Vite frontend from `frontend` as a separate Vercel project. The Render free
-backend sleeps after inactivity and has an ephemeral filesystem. This prototype
-stores accounts and analysis history in SQLite and keeps uploaded projects in
-temporary directories, so data and projects can disappear after a restart or
-spin-down. Use this setup as a demo with sample data, not for persistent or
+The Render Blueprint in `render.yaml` deploys the FastAPI backend and a free
+Render PostgreSQL database. Deploy the Vite frontend from `frontend` as a
+separate Vercel project. The free backend sleeps after inactivity and has an
+ephemeral filesystem. Accounts, sessions, analyses, and verification decisions
+use PostgreSQL, but uploaded project files remain in temporary directories and
+can disappear after a restart or spin-down. Render's free PostgreSQL database
+expires after 30 days. Use this setup as a demo with sample data, not for
 production use.
 
 1. Push the repository to GitHub. Do not commit `.env` files or API keys.
@@ -93,9 +94,10 @@ production use.
    and deploy. The `frontend/vercel.json` rewrite supports direct navigation to
    frontend routes.
 3. In Render, choose **New → Blueprint**, select the same repository, and
-   deploy `render.yaml`. When prompted for `CORS_ORIGINS`, enter the exact
-   Vercel site origin, such as `https://your-project.vercel.app` (no trailing
-   slash or path).
+   deploy `render.yaml`. The Blueprint creates the API service and free
+   PostgreSQL database, and sets `DATABASE_URL` for the API. When prompted for
+   `CORS_ORIGINS`, enter the exact Vercel site origin, such as
+   `https://your-project.vercel.app` (no trailing slash or path).
 4. Copy the Render API's `onrender.com` URL. In Vercel project settings, add
    `VITE_API_BASE_URL` with that URL for the Production environment, then
    redeploy the frontend.
@@ -172,7 +174,7 @@ Tests use mocks where appropriate. Passing mock-mode tests does not prove that G
 - Python editor runs use an ephemeral BoxLite container with outbound networking disabled, 1 CPU, 512 MiB memory, a 10-second limit, and capped output. Standalone JavaScript runs in a restricted browser worker with network access blocked and a 5-second limit. The Web Playground runs its connected HTML/CSS/JavaScript in a sandboxed frame with external connections blocked; its JavaScript has a 5-second timeout. The standard HTML/CSS preview disables scripts.
 - The BoxLite adapter requests outbound networking disabled, but its live behavior has not been validated end to end.
 - Test dependencies from uploaded projects are not automatically installed in the sandbox.
-- Project files are stored in temporary directories. Accounts, sessions, analysis history, and verification decisions are stored in local SQLite; editor drafts and the recent project index are stored in browser local storage. Project expiration/cleanup and production persistence are not implemented.
+- Project files are stored in temporary directories and are not persisted by the Render service. Local development uses SQLite; Render uses PostgreSQL through `DATABASE_URL`. Render's free PostgreSQL database expires after 30 days. Editor drafts and the recent project index are stored in browser local storage. Project expiration/cleanup and production file storage are not implemented.
 - Code submitted for explanation is sent to Gemini when configured. Runnable editor code runs only in the isolated environments described above. Do not submit confidential code unless you have reviewed the provider’s data-handling terms.
 
 These safeguards are prototype defenses, not a production security guarantee. Further security review and live integration testing are needed before handling untrusted projects at scale.

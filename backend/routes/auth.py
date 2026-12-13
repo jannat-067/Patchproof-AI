@@ -1,6 +1,5 @@
 import hashlib
 import re
-import sqlite3
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -16,7 +15,7 @@ try:
         hash_password,
         verify_password,
     )
-    from ..database import get_connection, initialize_database
+    from ..database import DatabaseIntegrityError, get_connection, initialize_database
 except ImportError:
     from auth import (
         CurrentUser,
@@ -26,7 +25,7 @@ except ImportError:
         hash_password,
         verify_password,
     )
-    from database import get_connection, initialize_database
+    from database import DatabaseIntegrityError, get_connection, initialize_database
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -96,7 +95,7 @@ def register(request: RegisterRequest) -> CurrentUser:
                     hash_password(request.password.get_secret_value()),
                 ),
             )
-    except sqlite3.IntegrityError as exc:
+    except DatabaseIntegrityError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="That username or email is already registered.",
@@ -119,7 +118,7 @@ def login(request: LoginRequest) -> AuthResponse:
             """
             SELECT id, full_name, username, email, password_hash
             FROM users
-            WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE
+            WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
             """,
             (identity, identity),
         ).fetchone()

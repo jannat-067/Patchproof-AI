@@ -52,6 +52,29 @@ def test_register_rejects_mismatched_passwords(monkeypatch, tmp_path):
     assert response.status_code == 422
 
 
+def test_register_rejects_duplicate_username(monkeypatch, tmp_path):
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "auth.db")
+    client = TestClient(app)
+    registration = {
+        "full_name": "Ada Lovelace",
+        "username": "ada_codes",
+        "email": "ada@example.com",
+        "password": "a-secure-password",
+        "confirm_password": "a-secure-password",
+    }
+
+    assert client.post("/auth/register", json=registration).status_code == 201
+
+    duplicate = {
+        **registration,
+        "username": "ADA_CODES",
+        "email": "different@example.com",
+    }
+    response = client.post("/auth/register", json=duplicate)
+
+    assert response.status_code == 409
+
+
 def test_project_endpoints_require_login():
     response = TestClient(app).get(
         "/projects/00000000-0000-0000-0000-000000000001/analysis-history"

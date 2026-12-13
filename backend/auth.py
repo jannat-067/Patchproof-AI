@@ -9,9 +9,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 try:
-    from .database import get_connection, initialize_database
+    from .database import get_connection, initialize_database, is_postgres
 except ImportError:
-    from database import get_connection, initialize_database
+    from database import get_connection, initialize_database, is_postgres
 
 PASSWORD_HASH_ITERATIONS = 310_000
 SESSION_LIFETIME = timedelta(days=30)
@@ -53,9 +53,9 @@ def verify_password(password: str, stored_hash: str) -> bool:
 def create_session(user_id: str) -> str:
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    expires_at = (datetime.now(timezone.utc) + SESSION_LIFETIME).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    expires_at: datetime | str = datetime.now(timezone.utc) + SESSION_LIFETIME
+    if not is_postgres():
+        expires_at = expires_at.strftime("%Y-%m-%d %H:%M:%S")
     initialize_database()
     with get_connection() as connection:
         connection.execute(
