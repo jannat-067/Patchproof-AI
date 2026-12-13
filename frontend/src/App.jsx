@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Activity,
   CheckCircle2,
   Code2,
   FileArchive,
-  GitBranch,
-  History,
   LoaderCircle,
   LockKeyhole,
   Play,
@@ -21,12 +19,19 @@ import {
   rejectPatch,
   uploadProject,
   verifyPatch,
+  clearAuthToken,
+  getAuthToken,
+  getCurrentUser,
+  logoutAccount,
+  saveAuthToken,
 } from './services/api'
+import { AuthPage, HomePage } from './AuthPages'
+import Navbar from './Navbar'
 
 const HISTORY_PROJECTS_KEY = 'patchproof.analysis-history.projects'
 
-function readHistoryProjects() {
-  const stored = window.localStorage.getItem(HISTORY_PROJECTS_KEY)
+function readHistoryProjects(key) {
+  const stored = window.localStorage.getItem(key)
   if (!stored) return []
 
   const projects = JSON.parse(stored)
@@ -55,10 +60,11 @@ function StatusPill({ children, tone = 'neutral' }) {
   )
 }
 
-function App() {
+function Dashboard({ user, onLogout, onNavigate }) {
+  const historyKey = `${HISTORY_PROJECTS_KEY}.${user.id}`
   const [initialHistoryState] = useState(() => {
     try {
-      return { projects: readHistoryProjects(), error: '' }
+      return { projects: readHistoryProjects(historyKey), error: '' }
     } catch (historyError) {
       return { projects: [], error: historyError.message }
     }
@@ -111,11 +117,11 @@ function App() {
             project_id: uploaded.project_id,
             archive_name: uploaded.archive_name,
           },
-          ...readHistoryProjects().filter(
+          ...readHistoryProjects(historyKey).filter(
             (item) => item.project_id !== uploaded.project_id,
           ),
         ].slice(0, 50)
-        window.localStorage.setItem(HISTORY_PROJECTS_KEY, JSON.stringify(projects))
+        window.localStorage.setItem(historyKey, JSON.stringify(projects))
         setHistoryProjects(projects)
       } catch (historyError) {
         setError(`Analysis completed, but its history index could not be saved: ${historyError.message}`)
@@ -133,7 +139,7 @@ function App() {
     setError('')
 
     try {
-      const projects = readHistoryProjects()
+      const projects = readHistoryProjects(historyKey)
       setHistoryProjects(projects)
       const histories = await Promise.all(
         projects.map(async (item) => {
@@ -218,32 +224,15 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#090b10] text-zinc-200">
-      <header className="border-b border-zinc-800/90 bg-[#0d0f14]/95">
-        <div className="mx-auto flex h-16 max-w-[1500px] items-center justify-between px-5 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
-              <Code2 size={20} />
-            </div>
-            <div>
-              <div className="font-semibold tracking-tight text-white">PatchProof AI</div>
-              <div className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">Verification Console</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <StatusPill tone={backendStatus === 'connected' ? 'active' : 'neutral'}>
-              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-300" />
-              {backendStatus === 'connected'
-                ? 'Backend connected'
-                : backendStatus === 'checking'
-                  ? 'Backend checking'
-                  : 'Backend offline'}
-            </StatusPill>
-            <button className="rounded-md border border-zinc-700 p-2 text-zinc-400 hover:text-white" aria-label="GitHub">
-              <GitBranch size={17} />
-            </button>
-          </div>
-        </div>
-      </header>
+      <Navbar
+        page="dashboard"
+        onNavigate={onNavigate}
+        user={user}
+        backendStatus={backendStatus}
+        onHistory={handleShowHistory}
+        historyDisabled={Boolean(busy)}
+        onSignOut={onLogout}
+      />
 
       <main className="mx-auto grid max-w-[1500px] gap-5 px-5 py-6 lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:px-8">
         <aside className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-4">
@@ -270,17 +259,6 @@ function App() {
                 <span className="ml-auto text-xs text-zinc-700">0{index + 1}</span>
               </div>
             ))}
-          </div>
-          <div className="mt-6 border-t border-zinc-800 pt-4">
-            <button
-              type="button"
-              onClick={handleShowHistory}
-              disabled={Boolean(busy)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <History size={16} />
-              Analysis history
-            </button>
           </div>
         </aside>
 
@@ -326,8 +304,8 @@ function App() {
               </label>
             </div>
 
-            <div className="flex items-center justify-between border-t border-zinc-800 px-5 py-4">
-              <div className="flex items-center gap-2 text-xs text-zinc-600">
+            <div className="flex flex-col gap-3 border-t border-zinc-800 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="flex items-center gap-2 text-[11px] text-zinc-600 sm:text-xs">
                 <LockKeyhole size={14} />
                 Execution is host-isolated by design
               </div>
@@ -335,7 +313,7 @@ function App() {
                 type="button"
                 onClick={handleAnalyze}
                 disabled={!file || !traceback.trim() || Boolean(busy)}
-                className="flex items-center gap-2 rounded-md bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600 sm:w-auto"
               >
                 {busy === 'analyze' ? (
                   <LoaderCircle size={15} className="animate-spin" />
@@ -563,6 +541,128 @@ function App() {
       )}
     </div>
   )
+}
+
+function App() {
+  const [path, setPath] = useState(window.location.pathname)
+  const [authStatus, setAuthStatus] = useState(() =>
+    getAuthToken() ? 'checking' : 'anonymous',
+  )
+  const [user, setUser] = useState(null)
+  const [notice, setNotice] = useState('')
+
+  const navigate = useCallback((nextPath, nextNotice = '', replace = false) => {
+    if (replace) {
+      window.history.replaceState({}, '', nextPath)
+    } else {
+      window.history.pushState({}, '', nextPath)
+    }
+    setPath(nextPath)
+    setNotice(nextNotice)
+  }, [])
+
+  useEffect(() => {
+    function handlePopState() {
+      setPath(window.location.pathname)
+      setNotice('')
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    if (!getAuthToken()) return undefined
+
+    getCurrentUser()
+      .then((currentUser) => {
+        if (!active) return
+        setUser(currentUser)
+        setAuthStatus('authenticated')
+      })
+      .catch(() => {
+        if (!active) return
+        clearAuthToken()
+        setUser(null)
+        setAuthStatus('anonymous')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const route =
+    authStatus === 'authenticated'
+      ? path === '/'
+        ? '/'
+        : '/dashboard'
+      : path === '/dashboard'
+        ? '/login'
+        : path
+
+  useEffect(() => {
+    if (authStatus !== 'checking' && route !== path) {
+      window.history.replaceState({}, '', route)
+    }
+  }, [authStatus, path, route])
+
+  function handleAuthenticated(result) {
+    saveAuthToken(result.access_token)
+    setUser(result.user)
+    setAuthStatus('authenticated')
+    navigate('/dashboard', '', true)
+  }
+
+  async function handleLogout() {
+    let signedOutNotice = ''
+    try {
+      await logoutAccount()
+    } catch {
+      signedOutNotice = 'Signed out on this device. The server session could not be revoked.'
+    } finally {
+      clearAuthToken()
+      setUser(null)
+      setAuthStatus('anonymous')
+      navigate('/', signedOutNotice, true)
+    }
+  }
+
+  if (authStatus === 'checking') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#090b10] text-sm text-zinc-500">
+        <LoaderCircle size={18} className="mr-3 animate-spin text-cyan-300" />
+        Checking your session...
+      </div>
+    )
+  }
+
+  if (authStatus === 'authenticated' && route === '/') {
+    return (
+      <HomePage
+        onNavigate={navigate}
+        user={user}
+        onSignOut={handleLogout}
+        notice={notice}
+      />
+    )
+  }
+
+  if (authStatus === 'authenticated') {
+    return <Dashboard user={user} onLogout={handleLogout} onNavigate={navigate} />
+  }
+
+  if (route === '/login' || route === '/register') {
+    return (
+      <AuthPage
+        mode={route.slice(1)}
+        onNavigate={navigate}
+        onAuthenticated={handleAuthenticated}
+        notice={notice}
+      />
+    )
+  }
+  return <HomePage onNavigate={navigate} notice={notice} />
 }
 
 export default App

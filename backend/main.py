@@ -6,12 +6,14 @@ from fastapi.responses import JSONResponse
 
 try:
     from .config import get_config
+    from .routes.auth import router as auth_router
     from .routes.analysis import router as analysis_router
     from .routes.patches import router as patches_router
     from .routes.projects import router as projects_router
     from .routes.sandbox import router as sandbox_router
 except ImportError:
     from config import get_config
+    from routes.auth import router as auth_router
     from routes.analysis import router as analysis_router
     from routes.patches import router as patches_router
     from routes.projects import router as projects_router
@@ -42,6 +44,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(analysis_router)
 app.include_router(sandbox_router)

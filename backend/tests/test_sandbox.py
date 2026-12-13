@@ -1,12 +1,10 @@
 import io
 import zipfile
 
-from fastapi.testclient import TestClient
-
-from backend.main import app
+from backend.tests.auth_helpers import authenticated_client
 
 
-client = TestClient(app)
+client = authenticated_client()
 
 
 def test_sandbox_returns_clearly_labeled_mock(monkeypatch):

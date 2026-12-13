@@ -2,14 +2,12 @@ import io
 import stat
 import zipfile
 
-from fastapi.testclient import TestClient
-
-from backend.main import app
 from backend.tools import project_inspector
 from backend.routes import projects as project_routes
+from backend.tests.auth_helpers import authenticated_client
 
 
-client = TestClient(app)
+client = authenticated_client()
 
 
 def make_zip(files: dict[str, str]) -> io.BytesIO:

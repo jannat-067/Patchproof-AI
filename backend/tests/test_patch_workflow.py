@@ -2,17 +2,15 @@ import io
 import zipfile
 from uuid import UUID
 
-from fastapi.testclient import TestClient
-
-from backend.main import app
 from backend.models.sandbox import SandboxResult
 from backend.routes import analysis as analysis_routes
 from backend.routes import patches as patch_routes
 from backend.routes import sandbox as sandbox_routes
 from backend.tools.project_storage import project_root_for
+from backend.tests.auth_helpers import authenticated_client
 
 
-client = TestClient(app)
+client = authenticated_client()
 
 
 def upload_project() -> str:

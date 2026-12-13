@@ -4,16 +4,15 @@ import zipfile
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from backend import database
 from backend.agent import analyzer
 from backend.agent.analyzer import AnalyzerError, GeminiAnalyzer, MockAnalyzer
-from backend.main import app
 from backend.routes import analysis as analysis_routes
+from backend.tests.auth_helpers import authenticate_client, authenticated_client
 
 
-client = TestClient(app)
+client = authenticated_client()
 
 
 def test_analysis_returns_mock_when_no_gemini_key(monkeypatch):
@@ -54,6 +53,7 @@ def test_analysis_rejects_missing_project():
 def test_analysis_history_persists_successful_result(monkeypatch, tmp_path):
     monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "history.db")
     monkeypatch.setattr(analysis_routes, "get_provider", lambda: MockAnalyzer())
+    authenticate_client(client)
 
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:

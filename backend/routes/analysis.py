@@ -1,17 +1,19 @@
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 try:
+    from ..auth import CurrentUser, get_current_user, require_project_owner
     from ..agent.analyzer import AnalyzerError
     from ..agent.orchestrator import build_source_context, get_provider
     from ..database import get_connection, initialize_database
     from ..models.analysis import AnalysisHistoryEntry, AnalysisResult
     from ..tools.project_storage import project_root_for
 except ImportError:
+    from auth import CurrentUser, get_current_user, require_project_owner
     from agent.analyzer import AnalyzerError
     from agent.orchestrator import build_source_context, get_provider
     from database import get_connection, initialize_database
@@ -26,7 +28,12 @@ class AnalysisRequest(BaseModel):
 
 
 @router.post("/{project_id}/analyze", response_model=AnalysisResult)
-async def analyze_project(project_id: UUID, request: AnalysisRequest):
+async def analyze_project(
+    project_id: UUID,
+    request: AnalysisRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    require_project_owner(project_id, user)
     project_root = project_root_for(project_id)
     if not project_root.is_dir():
         raise HTTPException(status_code=404, detail="Project was not found.")
@@ -67,7 +74,9 @@ async def analyze_project(project_id: UUID, request: AnalysisRequest):
 async def get_analysis_history(
     project_id: UUID,
     limit: int = Query(default=50, ge=1, le=100),
+    user: CurrentUser = Depends(get_current_user),
 ):
+    require_project_owner(project_id, user)
     initialize_database()
     with get_connection() as connection:
         rows = connection.execute(

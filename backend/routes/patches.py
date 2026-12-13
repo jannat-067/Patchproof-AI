@@ -2,9 +2,10 @@ import shutil
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 try:
+    from ..auth import CurrentUser, get_current_user, require_project_owner
     from ..database import get_connection, initialize_database
     from ..models.patch import (
         PatchDecisionRequest,
@@ -16,6 +17,7 @@ try:
     from ..tools.project_storage import project_root_for
     from ..tools.sandbox import SandboxError, get_sandbox_runner
 except ImportError:
+    from auth import CurrentUser, get_current_user, require_project_owner
     from database import get_connection, initialize_database
     from models.patch import (
         PatchDecisionRequest,
@@ -31,7 +33,12 @@ router = APIRouter(prefix="/projects", tags=["patches"])
 
 
 @router.post("/{project_id}/verify-patch", response_model=PatchVerifyResponse)
-async def verify_patch(project_id: UUID, request: PatchVerifyRequest):
+async def verify_patch(
+    project_id: UUID,
+    request: PatchVerifyRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    require_project_owner(project_id, user)
     project_root = project_root_for(project_id)
     if not project_root.is_dir():
         raise HTTPException(status_code=404, detail="Project was not found.")
@@ -90,7 +97,12 @@ async def verify_patch(project_id: UUID, request: PatchVerifyRequest):
 
 
 @router.post("/{project_id}/approve-patch", response_model=PatchDecisionResponse)
-async def approve_patch(project_id: UUID, request: PatchDecisionRequest):
+async def approve_patch(
+    project_id: UUID,
+    request: PatchDecisionRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    require_project_owner(project_id, user)
     initialize_database()
     with get_connection() as connection:
         row = connection.execute(
@@ -142,7 +154,12 @@ async def approve_patch(project_id: UUID, request: PatchDecisionRequest):
 
 
 @router.post("/{project_id}/reject-patch", response_model=PatchDecisionResponse)
-async def reject_patch(project_id: UUID, request: PatchDecisionRequest):
+async def reject_patch(
+    project_id: UUID,
+    request: PatchDecisionRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    require_project_owner(project_id, user)
     initialize_database()
     with get_connection() as connection:
         row = connection.execute(

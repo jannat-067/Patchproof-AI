@@ -1,16 +1,36 @@
-# React + Vite
+# PatchProof AI frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React/Vite frontend provides a public home page, account registration and
+login, and an authenticated verification dashboard.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From this directory, install dependencies and start Vite:
 
-## React Compiler
+```powershell
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Start the backend separately from the repository root as described in
+[the project README](../README.md). The frontend uses
+`http://127.0.0.1:8000` by default; set `VITE_API_BASE_URL` in a frontend `.env`
+file to use another backend URL.
 
-## Expanding the Oxlint configuration
+## Account workflow
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `/` is the public home page.
+- `/register` creates an account with full name, username, email, password, and
+  password confirmation.
+- `/login` accepts a username or email and password.
+- Successful login opens `/dashboard`; signing out returns to the home page.
+
+The backend stores password hashes and issues expiring sessions. Uploaded
+projects are associated with the signed-in account.
+
+## Checks
+
+```powershell
+npm run lint
+npm run build
+```

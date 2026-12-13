@@ -1,7 +1,12 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const AUTH_TOKEN_KEY = 'patchproof.auth-token'
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options)
+  const headers = new Headers(options.headers || {})
+  const token = getAuthToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
   const contentType = response.headers.get('content-type') || ''
   const body = contentType.includes('application/json') ? await response.json() : null
 
@@ -14,6 +19,42 @@ async function request(path, options = {}) {
   }
 
   return body
+}
+
+export function getAuthToken() {
+  return window.localStorage.getItem(AUTH_TOKEN_KEY)
+}
+
+export function saveAuthToken(token) {
+  window.localStorage.setItem(AUTH_TOKEN_KEY, token)
+}
+
+export function clearAuthToken() {
+  window.localStorage.removeItem(AUTH_TOKEN_KEY)
+}
+
+export function registerAccount(details) {
+  return request('/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+}
+
+export function loginAccount(identity, password) {
+  return request('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identity, password }),
+  })
+}
+
+export function getCurrentUser() {
+  return request('/auth/me')
+}
+
+export function logoutAccount() {
+  return request('/auth/logout', { method: 'POST' })
 }
 
 export function getHealth() {
