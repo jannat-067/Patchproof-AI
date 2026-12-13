@@ -1,8 +1,33 @@
-# PatchProof AI
+<p align="center">
+  <img src="frontend/public/tasync.png" alt="TASync team logo" width="220">
+</p>
 
-PatchProof AI is an early-stage prototype with an account-based code editor for editing and explaining source code in many languages, alongside a Python project analyzer for proposing patches and presenting verification evidence for human review.
+<h1 align="center">PatchProof AI</h1>
+
+<p align="center">
+  AI-assisted Python bug analysis with reviewable patches and human approval.
+  <br>
+  Built by <strong>TASync</strong>
+</p>
+
+PatchProof AI is an early-stage prototype combining a multi-language code
+editor with a Python project analysis and patch-review workflow. It aims to
+help developers inspect proposed fixes and verification evidence before
+approving changes.
 
 > **Prototype notice:** Without provider credentials, analysis and sandbox endpoints return clearly labeled mock results. Mock analysis does not generate a real patch, and the mock sandbox does not run tests. Code explanations require Gemini credentials; Python editor execution requires a BoxLite Cloud key and fails explicitly when the runner is unavailable. Live Gemini and BoxLite Cloud integrations have not yet been validated end to end.
+
+## Contents
+
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Technology](#technology)
+- [Run locally](#run-locally)
+- [Deployment](#deploy-the-frontend-on-vercel-and-the-api-on-render)
+- [API overview](#api-overview)
+- [Tests and checks](#tests-and-checks)
+- [Security and limitations](#security-and-limitations)
+- [License](#license)
 
 ## How it works
 

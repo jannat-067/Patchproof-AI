@@ -26,6 +26,7 @@ import {
   saveAuthToken,
 } from './services/api'
 import { AuthPage, HomePage } from './AuthPages'
+import Footer from './Footer'
 import Navbar from './Navbar'
 import CodeEditor from './CodeEditor'
 
@@ -246,7 +247,7 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
   const patchText = analysis?.patch?.unified_diff
 
   return (
-    <div className="min-h-screen bg-[#090b10] text-zinc-200">
+    <div className="flex min-h-screen flex-col bg-[#090b10] text-zinc-200">
       <Navbar
         page={view}
         onNavigate={onNavigate}
@@ -261,7 +262,7 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
       {view === 'editor' ? (
         <CodeEditor userId={user.id} />
       ) : (
-      <main className="mx-auto grid max-w-[1500px] gap-5 px-5 py-6 lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:px-8">
+      <main className="mx-auto grid w-full flex-1 max-w-[1500px] gap-5 px-5 py-6 lg:grid-cols-[250px_minmax(0,1fr)_320px] lg:px-8">
         <aside className="rounded-xl border border-zinc-800 bg-[#0d0f14] p-4">
           <div className="mb-4 flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Workflow</span>
@@ -499,6 +500,7 @@ function Dashboard({ user, onLogout, onNavigate, view }) {
         </aside>
       </main>
       )}
+      <Footer />
       {showHistory && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"

@@ -11,11 +11,12 @@ import {
   loginAccount,
   registerAccount,
 } from './services/api'
+import Footer from './Footer'
 import Navbar from './Navbar'
 
 function PageFrame({ children, page, onNavigate, user, onSignOut }) {
   return (
-    <div className="min-h-screen bg-[#090b10] text-zinc-200">
+    <div className="flex min-h-screen flex-col bg-[#090b10] text-zinc-200">
       <Navbar
         page={page}
         onNavigate={onNavigate}
@@ -23,6 +24,7 @@ function PageFrame({ children, page, onNavigate, user, onSignOut }) {
         onSignOut={onSignOut}
       />
       {children}
+      <Footer />
     </div>
   )
 }
@@ -40,7 +42,7 @@ export function HomePage({
       user={user}
       onSignOut={onSignOut}
     >
-      <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-7xl items-center gap-14 px-5 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
+      <main className="mx-auto grid w-full flex-1 max-w-7xl items-center gap-14 px-5 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <section>
           {notice && (
             <div className="mb-5 inline-flex rounded-lg border border-amber-800/50 bg-amber-950/20 px-3.5 py-3 text-sm text-amber-300">
@@ -205,7 +207,7 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
 
   return (
     <PageFrame page={mode} onNavigate={onNavigate}>
-      <main className="mx-auto grid min-h-[calc(100vh-77px)] max-w-7xl items-center gap-12 px-5 py-10 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
+      <main className="mx-auto grid w-full flex-1 max-w-7xl items-center gap-12 px-5 py-10 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <section className="hidden lg:block">
           <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-400/[0.08] text-cyan-300">
             {isRegister ? <Code2 size={26} /> : <ShieldCheck size={26} />}
