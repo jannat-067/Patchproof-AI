@@ -25,6 +25,7 @@ approving changes.
 - [Run locally](#run-locally)
 - [Deployment](#deploy-the-frontend-on-vercel-and-the-api-on-render)
 - [API overview](#api-overview)
+- [Demo policies](#demo-policies)
 - [Tests and checks](#tests-and-checks)
 - [Security and limitations](#security-and-limitations)
 - [License](#license)
@@ -172,6 +173,15 @@ The BoxLite adapter is experimental and requires a BoxLite Cloud key. The BoxLit
 | `POST` | `/projects/{project_id}/verify-patch` | Validate a diff and compare baseline/patched results |
 | `POST` | `/projects/{project_id}/approve-patch` | Record approval and apply the patch to the extracted copy |
 | `POST` | `/projects/{project_id}/reject-patch` | Record rejection |
+
+## Demo policies
+
+The app footer links to the Privacy Notice (`/privacy`) and Terms of Use
+(`/terms`). These plain-language disclosures describe the current hackathon
+prototype; they are not jurisdiction-specific legal advice and should be
+reviewed before broader or production use. Browser storage and cookie
+disclosures are included in the Privacy Notice; there is no separate cookie
+policy for this prototype.
 
 ## Tests and checks
 

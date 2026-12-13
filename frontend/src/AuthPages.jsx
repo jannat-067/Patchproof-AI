@@ -375,6 +375,20 @@ export function AuthPage({ mode, onNavigate, onAuthenticated, notice = '' }) {
             </button>
           </form>
 
+          {isRegister && (
+            <p className="mt-4 text-center text-xs leading-5 text-zinc-500">
+              By creating an account, you acknowledge the{' '}
+              <a className="text-cyan-300 hover:text-cyan-200" href="/privacy">
+                Privacy Notice
+              </a>{' '}
+              and agree to the{' '}
+              <a className="text-cyan-300 hover:text-cyan-200" href="/terms">
+                Terms of Use
+              </a>
+              .
+            </p>
+          )}
+
           <div className="mt-6 border-t border-zinc-800 pt-5 text-center text-sm text-zinc-500">
             {isRegister ? 'Already have an account?' : 'New to PatchProof AI?'}{' '}
             <button

@@ -12,8 +12,21 @@ export default function Footer() {
             Built by TASync
           </span>
         </div>
+        <nav
+          aria-label="Legal"
+          className="flex items-center gap-4 text-xs text-zinc-400"
+        >
+          <a className="transition hover:text-cyan-300" href="/terms">
+            Terms
+          </a>
+          <a className="transition hover:text-cyan-300" href="/privacy">
+            Privacy
+          </a>
+        </nav>
         <span className="text-xs text-zinc-500">
-          PatchProof AI <span aria-hidden="true">&middot;</span> MIT License
+          &copy; 2026 shaikat020 &amp; TASync
+          <span aria-hidden="true"> &middot; </span>
+          MIT License
         </span>
       </div>
     </footer>

@@ -27,6 +27,7 @@ import {
 } from './services/api'
 import { AuthPage, HomePage } from './AuthPages'
 import Footer from './Footer'
+import { PrivacyPage, TermsPage } from './LegalPages'
 import Navbar from './Navbar'
 import CodeEditor from './CodeEditor'
 
@@ -622,10 +623,11 @@ function App() {
     }
   }, [])
 
+  const isLegalRoute = path === '/privacy' || path === '/terms'
   const route =
     authStatus === 'authenticated'
-      ? path === '/'
-        ? '/'
+      ? path === '/' || isLegalRoute
+        ? path
         : path === '/editor'
           ? '/editor'
           : '/dashboard'
@@ -658,6 +660,26 @@ function App() {
       setAuthStatus('anonymous')
       navigate('/', signedOutNotice, true)
     }
+  }
+
+  if (route === '/privacy') {
+    return (
+      <PrivacyPage
+        user={user}
+        onNavigate={navigate}
+        onSignOut={handleLogout}
+      />
+    )
+  }
+
+  if (route === '/terms') {
+    return (
+      <TermsPage
+        user={user}
+        onNavigate={navigate}
+        onSignOut={handleLogout}
+      />
+    )
   }
 
   if (authStatus === 'checking') {
