@@ -136,3 +136,41 @@ def test_gemini_rate_limiter_waits_for_window(monkeypatch):
     limiter.acquire()
 
     assert delays == [60]
+
+
+def test_gemini_does_not_retry_or_fallback_on_auth_error(monkeypatch):
+    from google import genai
+    from google.genai import errors
+
+    calls = []
+    delays = []
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            calls.append(kwargs["model"])
+            raise errors.APIError(403, {"status": "PERMISSION_DENIED"})
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "primary-model")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "fallback-model")
+    monkeypatch.setenv("GEMINI_RPM_LIMIT", "12")
+    monkeypatch.setenv("GEMINI_RATE_LIMIT_RETRIES", "2")
+    monkeypatch.setenv("GEMINI_RATE_LIMIT_BACKOFF_SECONDS", "15")
+
+    monkeypatch.setattr(
+        genai,
+        "Client",
+        lambda api_key: SimpleNamespace(models=FakeModels()),
+    )
+    monkeypatch.setattr(
+        analyzer,
+        "_get_rate_limiter",
+        lambda _limit: SimpleNamespace(acquire=lambda: None),
+    )
+    monkeypatch.setattr(analyzer.time, "sleep", delays.append)
+
+    with pytest.raises(AnalyzerError, match="analysis failed"):
+        GeminiAnalyzer().analyze("traceback", "source")
+
+    assert calls == ["primary-model"]
+    assert delays == []
