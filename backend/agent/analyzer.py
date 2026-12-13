@@ -1,18 +1,51 @@
 import json
-import os
+import time
 from abc import ABC, abstractmethod
-from pathlib import Path
+from collections import deque
+from threading import Lock
 
 from pydantic import ValidationError
 
 try:
+    from ..config import ConfigurationError, GeminiSettings, get_gemini_settings
     from ..models.analysis import AnalysisResult
 except ImportError:
+    from config import ConfigurationError, GeminiSettings, get_gemini_settings
     from models.analysis import AnalysisResult
 
 
 class AnalyzerError(RuntimeError):
     pass
+
+
+class GeminiRateLimiter:
+    def __init__(self, rpm_limit: int):
+        self._rpm_limit = rpm_limit
+        self._request_times: deque[float] = deque()
+        self._lock = Lock()
+
+    def acquire(self) -> None:
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                while self._request_times and now - self._request_times[0] >= 60:
+                    self._request_times.popleft()
+                if len(self._request_times) < self._rpm_limit:
+                    self._request_times.append(now)
+                    return
+                wait_seconds = 60 - (now - self._request_times[0])
+            time.sleep(wait_seconds)
+
+
+_rate_limiter_lock = Lock()
+_rate_limiters: dict[int, GeminiRateLimiter] = {}
+
+
+def _get_rate_limiter(rpm_limit: int) -> GeminiRateLimiter:
+    with _rate_limiter_lock:
+        if rpm_limit not in _rate_limiters:
+            _rate_limiters[rpm_limit] = GeminiRateLimiter(rpm_limit)
+        return _rate_limiters[rpm_limit]
 
 
 class AnalysisProvider(ABC):
@@ -45,19 +78,23 @@ class MockAnalyzer(AnalysisProvider):
 
 
 class GeminiAnalyzer(AnalysisProvider):
+    def __init__(self, settings: GeminiSettings | None = None):
+        self._settings = settings
+
     def analyze(self, traceback: str, source_context: str) -> AnalysisResult:
         try:
             from google import genai
+            from google.genai import errors
             from google.genai import types
         except ImportError as exc:
             raise AnalyzerError("The google-genai dependency is not installed.") from exc
 
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        model = os.getenv("GEMINI_MODEL", "").strip()
-        if not api_key:
+        try:
+            settings = self._settings or get_gemini_settings()
+        except ConfigurationError as exc:
+            raise AnalyzerError(f"Invalid Gemini configuration: {exc}") from exc
+        if not settings.api_key:
             raise AnalyzerError("GEMINI_API_KEY is not configured.")
-        if not model:
-            raise AnalyzerError("GEMINI_MODEL is not configured.")
 
         prompt = (
             "You are a Python debugging assistant. Investigate the traceback and source "
@@ -68,23 +105,51 @@ class GeminiAnalyzer(AnalysisProvider):
         )
 
         try:
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_json_schema=AnalysisResult.model_json_schema(),
-                ),
+            client = genai.Client(api_key=settings.api_key)
+            generation_config = types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_json_schema=AnalysisResult.model_json_schema(),
             )
-            raw = response.text
-            if not raw:
-                raise AnalyzerError("Gemini returned an empty response.")
-            data = json.loads(raw)
-            data["provider"] = "gemini"
-            return AnalysisResult.model_validate(data)
-        except (json.JSONDecodeError, ValidationError) as exc:
-            raise AnalyzerError("Gemini returned invalid structured output.") from exc
+            rate_limiter = _get_rate_limiter(settings.rpm_limit)
+            for model_index, model in enumerate(settings.models):
+                for retry in range(settings.rate_limit_retries + 1):
+                    rate_limiter.acquire()
+                    try:
+                        response = client.models.generate_content(
+                            model=model,
+                            contents=prompt,
+                            config=generation_config,
+                        )
+                        raw = response.text
+                        if not raw:
+                            raise AnalyzerError("Gemini returned an empty response.")
+                        data = json.loads(raw)
+                        data["provider"] = "gemini"
+                        return AnalysisResult.model_validate(data)
+                    except (json.JSONDecodeError, ValidationError) as exc:
+                        raise AnalyzerError(
+                            "Gemini returned invalid structured output."
+                        ) from exc
+                    except AnalyzerError:
+                        raise
+                    except errors.APIError as exc:
+                        status_code = exc.code
+                        if status_code == 429 and retry < settings.rate_limit_retries:
+                            time.sleep(
+                                settings.rate_limit_backoff_seconds * (2**retry)
+                            )
+                            continue
+                        can_fallback = status_code == 429 or status_code in {
+                            404,
+                            500,
+                            502,
+                            503,
+                            504,
+                        }
+                        if can_fallback and model_index < len(settings.models) - 1:
+                            break
+                        raise AnalyzerError("Gemini analysis failed.") from exc
+            raise AnalyzerError("Gemini analysis failed for all configured models.")
         except AnalyzerError:
             raise
         except Exception as exc:

@@ -1,4 +1,5 @@
 import io
+import json
 import zipfile
 from types import SimpleNamespace
 
@@ -6,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.agent.analyzer import AnalyzerError, GeminiAnalyzer
+from backend.agent import analyzer
 from backend.main import app
 
 
@@ -64,3 +66,73 @@ def test_gemini_invalid_structured_output_is_rejected(monkeypatch):
 
     with pytest.raises(AnalyzerError, match="invalid structured output"):
         GeminiAnalyzer().analyze("traceback", "source")
+
+
+def test_gemini_retries_rate_limit_then_uses_fallback(monkeypatch):
+    from google import genai
+    from google.genai import errors
+
+    calls = []
+    delays = []
+    result = {
+        "root_cause": "The function subtracts instead of adding.",
+        "evidence": [{"path": "app.py", "line": 2, "detail": "Wrong operator."}],
+        "patch": {
+            "unified_diff": "",
+            "summary": "Correct the arithmetic operator.",
+            "risks": [],
+            "suggested_tests": ["Test addition."],
+        },
+    }
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            calls.append(kwargs["model"])
+            if kwargs["model"] == "primary-model":
+                raise errors.APIError(429, {"status": "RESOURCE_EXHAUSTED"})
+            return SimpleNamespace(text=json.dumps(result))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "primary-model")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "primary-model,fallback-model")
+    monkeypatch.setenv("GEMINI_RPM_LIMIT", "12")
+    monkeypatch.setenv("GEMINI_RATE_LIMIT_RETRIES", "1")
+    monkeypatch.setenv("GEMINI_RATE_LIMIT_BACKOFF_SECONDS", "3")
+    monkeypatch.setattr(
+        genai,
+        "Client",
+        lambda api_key: SimpleNamespace(models=FakeModels()),
+    )
+    monkeypatch.setattr(
+        analyzer,
+        "_get_rate_limiter",
+        lambda _limit: SimpleNamespace(acquire=lambda: None),
+    )
+    monkeypatch.setattr(analyzer.time, "sleep", delays.append)
+
+    analyzed = GeminiAnalyzer().analyze("traceback", "source")
+
+    assert calls == ["primary-model", "primary-model", "fallback-model"]
+    assert delays == [3]
+    assert analyzed.provider == "gemini"
+
+
+def test_gemini_rate_limiter_waits_for_window(monkeypatch):
+    from backend.agent.analyzer import GeminiRateLimiter
+
+    now = [0.0]
+    delays = []
+
+    def sleep(seconds):
+        delays.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(analyzer.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(analyzer.time, "sleep", sleep)
+    limiter = GeminiRateLimiter(rpm_limit=2)
+
+    limiter.acquire()
+    limiter.acquire()
+    limiter.acquire()
+
+    assert delays == [60]
